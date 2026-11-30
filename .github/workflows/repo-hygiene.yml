@@ -1,0 +1,30 @@
+name: Repo hygiene
+
+# Issue #175: 22,277 generated job files were committed under temp/data and made every
+# clone about 80 MB. The app writes those files on every search, so this job fails a pull
+# request that tracks generated data, a file over 1 MB, or more than 5 MB in total.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  no-generated-data:
+    name: no generated data in the tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: check tracked files
+        run: python scripts/check_repo_hygiene.py
+      - name: test the check
+        run: |
+          pip install pytest
+          # tests/conftest.py imports python-dotenv for the app's tests; this job
+          # installs only pytest on purpose, so the check stays fast and dependency-free.
+          pytest --noconftest tests/test_repo_hygiene.py -v

@@ -1,5 +1,8 @@
 # GPT Job Hunter
 
+> **Status: maintained** (checked 2026-11-30). Issues and pull requests are read and
+> answered; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change.
+
 An embeddings-based resume/job matching engine with a decoupled FastAPI backend and Streamlit frontend. The core pipeline: extract job postings from an external search API, transform and load them into SQLite, generate OpenAI embeddings for both the resume and every job description, then rank every posting by cosine similarity against the resume. The result is a 0-100% match score, not a keyword-overlap heuristic.
 
 **Why embeddings over keyword matching:** a resume and a job posting rarely share exact phrasing even when the underlying skills line up. Embeddings capture that semantic overlap, so "led a cross-functional engineering team" and "managed engineers across departments" score as similar even with zero shared keywords. That's what makes the 0-100% score a real signal instead of a fuzzy string match.
