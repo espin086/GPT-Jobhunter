@@ -6,3 +6,11 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+  # Refuses generated job files, databases and files over 1 MB (issue #175).
+  # CI runs the same script over the whole tree (.github/workflows/repo-hygiene.yml).
+  - repo: local
+    hooks:
+      - id: no-generated-data
+        name: no generated data in git
+        entry: python scripts/check_repo_hygiene.py
+        language: system

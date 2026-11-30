@@ -60,6 +60,7 @@ make test
 | `test_database.py`, `dataTransformer_test.py`, `FileHandler_test.py`, `extract_salary_test.py` | Schema, transforms, staging files | No |
 | `test_resume_optimizer.py` | Optimizer service with OpenAI mocked | No |
 | `text_similarity_test.py`, `resume_exists_test.py` | Similarity with the embedding call mocked; the live cases skip themselves without a key | No |
+| `test_repo_hygiene.py` | No generated data, databases or large files are tracked | No |
 | `test_embedding.py` | Real embedding calls; fails without the key | `OPENAI_API_KEY` |
 | `search_jobs_test.py` | Real JSearch call; fails at import without the key | `RAPID_API_KEY` |
 
@@ -84,6 +85,24 @@ fails in one of the two.
 
 If you add or change a route or a model in `jobhunter/backend/`, run `make openapi` and
 commit the updated `openapi.json`.
+
+### Keep data out of git
+
+Every job search writes JSON files under `jobhunter/temp/data/`, and `make dev` writes
+`jobhunter/all_jobs.db`. They are in `.gitignore`. Once 22,277 of them were committed
+anyway and made every clone about 80 MB ([#175](https://github.com/espin086/GPT-Jobhunter/issues/175)),
+so a check now refuses them:
+
+```bash
+pip install pre-commit && pre-commit install   # once per clone; runs on every commit
+python scripts/check_repo_hygiene.py           # the same check over the whole tree
+```
+
+It fails on any path under a `temp/` or `data/raw|processed/` folder, `*.db` and
+`*.sqlite*` files, `.env`, a file over 1 MB, or more than 5 MB of tracked files in total.
+A test that needs sample postings keeps a few small invented ones under `tests/fixtures/`.
+If the check stops you, unstage the file with `git rm --cached <path>`; do not use
+`git add -f`.
 
 ## Keep the docs true
 
@@ -110,6 +129,10 @@ never installed there. The last two runs on `main` (2026-07-22) failed. Until th
 is fixed, a red check on your pull request is expected: paste the output of the keyless
 test command into the pull request body so the reviewer has evidence. Fixing the workflow
 is a welcome contribution.
+
+Two more workflows run on every pull request and must pass:
+`secret-scan.yml` (gitleaks over the whole history) and `repo-hygiene.yml`
+(`scripts/check_repo_hygiene.py`, see "Keep data out of git" above).
 
 ## What not to put in an issue, a commit or a pull request
 
