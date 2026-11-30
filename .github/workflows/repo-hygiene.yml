@@ -25,4 +25,6 @@ jobs:
       - name: test the check
         run: |
           pip install pytest
-          pytest tests/test_repo_hygiene.py -v
+          # tests/conftest.py imports python-dotenv for the app's tests; this job
+          # installs only pytest on purpose, so the check stays fast and dependency-free.
+          pytest --noconftest tests/test_repo_hygiene.py -v
