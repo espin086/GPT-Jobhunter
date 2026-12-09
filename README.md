@@ -20,7 +20,7 @@ A job search means reading hundreds of postings to find the few that fit, and a 
 | Find the postings that fit you | Every posting scored 0 to 100% against your resume by meaning, not by shared keywords |
 | Know what to search for | Job title suggestions generated from your resume |
 | Narrow a long list | Filters for location, company, job title, job type, minimum salary, remote or on-site, and a minimum match score |
-| Get past automated screening | An ATS score from 0 to 100, missing keywords, keyword swaps and formatting tips, checked against your real searches |
+| Get past automated screening | An ATS score from 0 to 100, missing keywords, keyword swaps and formatting tips, based on your resume's own content |
 | Apply with a resume that fits the role | A rewrite of your resume aimed at your top matches, downloadable as a Word file. Your experience stays the same; the wording changes |
 | Keep applications organized | A board with five columns: Apply, HR Screen, 1st Round, 2nd Round and Rejected/Ghosted |
 | Use more than one resume | Several stored resumes, one picked per search |
@@ -146,7 +146,7 @@ make help       # every target
 
 ```bash
 poetry run pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_embedding.py   # no API keys needed
-make test       # everything; needs RAPID_API_KEY and OPENAI_API_KEY
+make test       # everything; calls live APIs, so it needs RAPID_API_KEY and OPENAI_API_KEY (use keys with a spend limit)
 make coverage   # with a coverage report
 ```
 
