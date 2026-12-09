@@ -1,204 +1,160 @@
-# GPT Job Hunter
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="GPT Job Hunter: rank every job posting by how well it matches your resume" width="100%">
+</p>
 
-> **Status: maintained** (checked 2026-11-30). Issues and pull requests are read and
-> answered; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change.
+**Job seekers upload a resume and get every posting ranked from 0 to 100% by how closely it matches, plus an ATS score, a rewrite aimed at the best matches and a board to track applications.**
 
-An embeddings-based resume/job matching engine with a decoupled FastAPI backend and Streamlit frontend. The core pipeline: extract job postings from an external search API, transform and load them into SQLite, generate OpenAI embeddings for both the resume and every job description, then rank every posting by cosine similarity against the resume. The result is a 0-100% match score, not a keyword-overlap heuristic.
+[![CI](https://github.com/espin086/GPT-Jobhunter/actions/workflows/python_application.yml/badge.svg)](https://github.com/espin086/GPT-Jobhunter/actions/workflows/python_application.yml)
+[![Repo hygiene](https://github.com/espin086/GPT-Jobhunter/actions/workflows/repo-hygiene.yml/badge.svg)](https://github.com/espin086/GPT-Jobhunter/actions/workflows/repo-hygiene.yml)
+[![Secret scan](https://github.com/espin086/GPT-Jobhunter/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/espin086/GPT-Jobhunter/actions/workflows/secret-scan.yml)
+[![License](https://img.shields.io/github/license/espin086/GPT-Jobhunter)](https://github.com/espin086/GPT-Jobhunter/blob/main/LICENSE.md)
 
-**Why embeddings over keyword matching:** a resume and a job posting rarely share exact phrasing even when the underlying skills line up. Embeddings capture that semantic overlap, so "led a cross-functional engineering team" and "managed engineers across departments" score as similar even with zero shared keywords. That's what makes the 0-100% score a real signal instead of a fuzzy string match.
+## Why it matters
 
-**Why a decoupled backend/frontend:** the FastAPI backend (port 8000) owns business logic, the embeddings pipeline, and the database; Streamlit (port 8501) is a pure consumer talking to it over REST. Separating them means the matching engine can be tested, deployed, and scaled independently of the UI. The backend has its own API docs, its own test suite, and its own Docker image.
+A job search means reading hundreds of postings to find the few that fit, and a resume that never mentions a posting's exact words can be filtered out by applicant tracking systems (ATS) before a person sees it. Keyword search misses a fit when the wording differs: "led a cross-functional engineering team" and "managed engineers across departments" share no keywords. GPT Job Hunter compares meaning instead of words, so the postings that fit rise to the top, and it shows which keywords your resume is missing for them.
 
-**Relevant to:** full ML product lifecycle (data ingestion → embeddings → serving → CI/CD), retrieval architecture, service decoupling for independent scaling.
+## What you can do with it
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-green.svg)](https://fastapi.tiangolo.com)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.52+-red.svg)](https://streamlit.io)
+| You want to | GPT Job Hunter gives you |
+|---|---|
+| Find the postings that fit you | Every posting scored 0 to 100% against your resume by meaning, not by shared keywords |
+| Know what to search for | Job title suggestions generated from your resume |
+| Narrow a long list | Filters for location, company, job title, job type, minimum salary, remote or on-site, and a minimum match score |
+| Get past automated screening | An ATS score from 0 to 100, missing keywords, keyword swaps and formatting tips, checked against your real searches |
+| Apply with a resume that fits the role | A rewrite of your resume aimed at your top matches, downloadable as a Word file. Your experience stays the same; the wording changes |
+| Keep applications organized | A board with five columns: Apply, HR Screen, 1st Round, 2nd Round and Rejected/Ghosted |
+| Use more than one resume | Several stored resumes, one picked per search |
 
----
+## See it in action
 
-## 🎥 Watch It In Action
+The full flow, from resume upload to ranked matches:
 
-See GPT Job Hunter in action! This demo shows the complete workflow from resume upload to job matching:
+[![GPT Job Hunter demo](https://img.youtube.com/vi/4583HitSHdg/maxresdefault.jpg)](https://youtu.be/4583HitSHdg)
 
-[![GPT Job Hunter Demo](https://img.youtube.com/vi/4583HitSHdg/maxresdefault.jpg)](https://youtu.be/4583HitSHdg)
+ATS score for a resume:
 
-**[▶️ Watch the demo on YouTube](https://youtu.be/4583HitSHdg)**
+![ATS score](images/jobhunter_ats_score.png)
 
----
+Missing keywords and tips:
 
-## ✨ What Makes GPT Job Hunter Different?
+![ATS optimization tips](images/jobhunter_ats_optimization_tips.png)
 
-### ⚡ **Automatic Resume Analysis** - Instant Insights
+Job title suggestions and ranked matches:
 
-Upload your resume and GPT Job Hunter **automatically analyzes it** the moment you finish onboarding. Get instant ATS compatibility scores, missing keywords, and optimization tips without lifting a finger. Your analysis is ready before you even search for jobs.
+![Job matches](images/jobhunter_jobmatches.png)
 
-### 🤖 **AI-Powered Resume Rewriting** - Tailor Your Resume to Win
+A rewritten resume aimed at the top matches:
 
-Here's the game-changer: GPT Job Hunter finds your top job matches, then **automatically rewrites your entire resume** to match exactly what those employers want. Your skills and experience stay the same, but the wording, keywords, and focus are perfectly optimized for the positions you're targeting. No more generic resumes—every application gets a custom-tailored version.
+![AI generated resume](images/jobhunter_ai_generated_resume.png)
 
-![AI Generated Resume](images/jobhunter_ai_generated_resume.png)
-*Your resume, rewritten and optimized for the jobs you're going after*
+The application board:
 
-### 🎯 **SmartSearch AI** - Your Personal Job Scout
+![Job tracker](images/jobhunter_jobtracker.png)
 
-Our AI instantly generates **personalized job search suggestions** tailored to your background. No more guessing which job titles to search for - GPT Job Hunter knows what you're qualified for.
+## Get started
 
-### 🧠 **Intelligent Resume Matching**
-
-Every job gets an **AI-powered similarity score** (0-100%) showing how well it matches your resume. Focus on the opportunities where you'll actually succeed, not just any job posting.
-
-### 🎨 **ATS Resume Optimizer** - Beat The Bots
-
-Get your resume past Applicant Tracking Systems with AI-powered optimization. Our analyzer provides:
-- **ATS Compatibility Score** (0-100) showing how well your resume performs with automated systems
-- **Missing Keywords** that appear in target jobs but not in your resume
-- **Keyword Improvements** suggesting better alternatives for existing terms
-- **Actionable ATS Tips** for formatting, structure, and content optimization
-
-Analyze against your actual job searches or use AI's general knowledge - either way, you'll know exactly what to fix.
-
-### 📊 **Visual Job Application Tracker**
-
-Manage your entire job search pipeline with a beautiful **Kanban-style board**. Track applications from "Apply" → "HR Screen" → "1st Round" → "2nd Round", with a "Rejected/Ghosted" column for the ones that end - all in one place.
-
----
-
-## 🖼️ Screenshots
-
-### ATS Resume Optimizer - Beat The Bots
-![ATS Score](images/jobhunter_ats_score.png)
-*Get an instant ATS compatibility score and see how your resume stacks up against automated screening systems*
-
-![ATS Optimization Tips](images/jobhunter_ats_optimization_tips.png)
-*Receive personalized recommendations including missing keywords, keyword improvements, and actionable ATS tips*
-
-### Job Matches - Find Your Perfect Role
-![Job Matches](images/jobhunter_jobmatches.png)
-*SmartSearch AI suggests relevant job titles, then ranks every opportunity by match score*
-
-### Job Application Tracker - Stay Organized
-![Job Tracker](images/jobhunter_jobtracker.png)
-*Kanban board to track your applications through every interview stage*
-
----
-
-## 🚀 Key Features
-
-### For Job Seekers
-
-- **⚡ Automatic Resume Analysis** - *NEW* Your resume is analyzed instantly after upload with zero extra clicks
-- **🎯 Streamlined Onboarding** - *NEW* Upload resume → Automatic analysis → Results ready in seconds
-- **🤖 AI-Powered Resume Rewriting** - *NEW* Automatically rewrites your entire resume tailored to the top jobs you match
-- **🤖 AI Job Suggestions** - Get personalized job title recommendations based on your resume
-- **📈 Smart Ranking** - Every job scored 0-100% based on resume match quality
-- **🎨 ATS Resume Optimizer** - Get AI-powered analysis with compatibility scores, missing keywords, and optimization tips
-- **🔑 Keyword Analysis** - Discover what keywords ATS systems are looking for in your target jobs
-- **🔍 Advanced Filters** - Filter by location, salary, remote work, job type, and more
-- **📋 Application Tracking** - Kanban board to manage your entire job search pipeline
-- **📄 Multi-Resume Support** - Store multiple resumes for different roles
-- **⚡ Batch Actions** - Open multiple job applications at once
-- **💡 Real-time Insights** - Analyze against your actual job searches for targeted recommendations
-
-### Technical Highlights
-
-- **🏗️ Decoupled Architecture** - FastAPI backend + Streamlit frontend for scalability
-- **🧬 OpenAI Embeddings** - State-of-the-art text similarity using GPT models
-- **📡 RESTful API** - Full API access with OpenAPI/Swagger docs
-- **💾 Efficient Storage** - SQLite database with optimized batch operations
-- **🐳 Docker Ready** - One-command deployment with Docker Compose
-- **🧪 Tested** - Comprehensive test suite included
-
----
-
-## 🎯 Perfect For
-
-- 📊 **Data Analysts** searching for roles matching their tech stack and optimizing resumes for ATS
-- 💼 **Recent Graduates** exploring what jobs fit their degree and learning what keywords employers want
-- 🔄 **Career Switchers** finding relevant opportunities and ensuring resumes pass ATS screening
-- 🚀 **Professionals** managing multiple job applications efficiently with optimized resumes
-- 🎓 **Students** tracking internship opportunities and building ATS-friendly resumes early
-- 📝 **Anyone** tired of submitting applications into the void and never hearing back
-
----
-
-## ⚡ Quick Start
+You need an [OpenAI API key](https://platform.openai.com/api-keys) and a [RapidAPI key](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) (the free tier gives 1,000 searches a month).
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/espin086/GPT-Jobhunter.git
 cd GPT-Jobhunter
-
-# 2. Set up your API keys
-cp .env.example .env
-# Edit .env and add:
-#   OPENAI_API_KEY=your_key
-#   RAPID_API_KEY=your_key
-#   JWT_SECRET_KEY=<output of: openssl rand -hex 32>
-
-# 3. Start the application
-make dev
-
-# 4. Open your browser
-# Frontend: http://localhost:8501
-# API Docs: http://localhost:8000/docs
+cp .env.example .env     # add OPENAI_API_KEY, RAPID_API_KEY and JWT_SECRET_KEY (openssl rand -hex 32)
+make dev                 # backend on :8000, app on :8501
 ```
 
-**Step by step, with a check at each stage:** [QUICKSTART.md](QUICKSTART.md). Every install option: [INSTALLATION.md](INSTALLATION.md).
+Open http://localhost:8501, create an account and upload a resume. [QUICKSTART.md](QUICKSTART.md) walks each step with a check after it. `make dev` starts from an empty database on every run; to keep your account and jobs between restarts, see [runbook 01](docs/runbooks/01-local-development.md).
 
-`make dev` starts from an empty database on every run. To keep your account and jobs between restarts, see [runbook 01](docs/runbooks/01-local-development.md).
+## How it works
 
----
+A search pulls postings from the JSearch API into SQLite. OpenAI embeddings are generated for your resume and for every posting description, and each posting is ranked by cosine similarity against the resume. A FastAPI backend owns the pipeline and the database; the Streamlit app is a client of its REST API, so the two can be tested and deployed separately.
 
-## 🎬 How It Works
+```mermaid
+flowchart LR
+    R[Resume PDF or TXT] --> A[Streamlit app :8501]
+    A <-->|REST| B[FastAPI backend :8000]
+    B --> S[JSearch job search API]
+    B --> E[OpenAI embeddings and GPT]
+    B --> D[(SQLite)]
+```
 
-### 1️⃣ **Upload Your Resume**
-Simply drag-and-drop your resume (PDF or TXT) during the quick onboarding. GPT Job Hunter extracts your skills, experience, and qualifications.
+**Built with**
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-412991?logo=openai&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-150458?logo=pandas&logoColor=white)
+![Poetry](https://img.shields.io/badge/Poetry-60A5FA?logo=poetry&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
-### 2️⃣ **Get Instant Analysis** ⚡ *NEW*
-The moment you complete onboarding, GPT Job Hunter **automatically analyzes your resume** and redirects you to your results. No extra clicks needed - your ATS compatibility score (0-100), missing keywords, and optimization tips are ready immediately.
+## Status and roadmap
 
-### 3️⃣ **Get AI-Powered Suggestions**
-Click "SmartSearch AI ✨" and instantly receive job title recommendations that match your background.
+**In use, maintained** (checked 2026-11-30). Issues and pull requests are read and answered; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change.
 
-### 4️⃣ **Browse Ranked Results**
-Every job is scored 0-100% based on how well it matches your resume. Focus on high-scoring opportunities first.
+Shipped: automatic resume analysis after onboarding, streamlined onboarding, ATS resume optimizer, resume rewriting, job title suggestions and the application board.
 
-### 5️⃣ **Track Your Applications**
-Save promising jobs to your Kanban board and move them through your application pipeline as you progress.
+Planned, not built yet:
 
-### 6️⃣ **Land Interviews Faster**
-Apply to the right jobs with an optimized resume, stay organized, and spend less time searching.
+- Browser extension to apply from LinkedIn and Indeed
+- Email alerts for new high-match jobs
+- Cover letter generator
+- Interview prep questions for each job
+- Salary insights
+- Team accounts for bootcamps and universities
+- Mobile app
 
----
+Known limitations:
 
-## 🔑 API Keys Required
+- Searches US-based listings by default; the search form also offers the UK, Canada, Australia and Germany
+- Needs paid OpenAI API access for matching
+- Works best on tech and professional roles
+- Job freshness depends on the RapidAPI provider
+- Built for one person on one machine. Match scores and dismissed jobs are shared across accounts, and several API routes need no login. Read the [known gaps](docs/architecture/c4.md#known-gaps) before putting it on a shared or public host
 
-GPT Job Hunter needs two API keys to function:
+## For developers
 
-- **OpenAI API Key** - For AI-powered features ([Get it here](https://platform.openai.com/api-keys))
-  - Cost: ~$0.02 per 1,000 jobs analyzed
-  - Used for: Resume similarity scoring, SmartSearch suggestions, and ATS optimization analysis
+### Layout
 
-- **RapidAPI Key** - For job search ([Get it here](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch))
-  - Free tier: 1,000 searches/month
-  - Used for: Fetching job listings from multiple sources
+| Path | What is there |
+|---|---|
+| `jobhunter/backend/` | FastAPI app: `api.py` (routes), `services.py` (embeddings, ATS analysis, resume generation), `auth_service.py`, `models.py` |
+| `jobhunter/frontend/streamlit_app.py` | Streamlit app |
+| `jobhunter/` | ETL and helpers: `extract.py`, `dataTransformer.py`, `load.py`, `SQLiteHandler.py`, `textAnalysis.py`, `text_similarity.py`, `cli.py` |
+| `tests/` | pytest suite |
+| `docs/` | Architecture, decision records and runbooks |
+| `openapi.json` | API contract |
 
----
+### API keys
 
-## 🛠️ Built With
+- **OpenAI API key.** Used for resume similarity scoring, job title suggestions and ATS analysis. Earlier docs estimated about $0.02 per 1,000 jobs analyzed. [Get one](https://platform.openai.com/api-keys).
+- **RapidAPI key.** Used to fetch job listings through the JSearch API. Free tier: 1,000 searches a month. [Get one](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch).
+- **JWT secret.** `JWT_SECRET_KEY` signs login tokens. Generate with `openssl rand -hex 32`. See [runbook 03](docs/runbooks/03-api-keys-and-secrets.md).
 
-- **[FastAPI](https://fastapi.tiangolo.com/)** - High-performance Python API framework
-- **[Streamlit](https://streamlit.io/)** - Beautiful frontend framework
-- **[OpenAI](https://openai.com/)** - GPT-powered embeddings for resume matching
-- **[SQLite](https://www.sqlite.org/)** - Lightweight, serverless database
-- **[Pandas](https://pandas.pydata.org/)** - Data manipulation and analysis
-- **[Poetry](https://python-poetry.org/)** - Modern Python dependency management
+### Install options
 
----
+Step by step with a check at each stage: [QUICKSTART.md](QUICKSTART.md). Every install option: [INSTALLATION.md](INSTALLATION.md). Python 3.11 or 3.12, with Poetry for dependencies and Docker optional.
 
-## 📚 Documentation
+```bash
+make dev        # run locally, auto-reload, resets the database on every start
+make prod       # build and run with Docker
+make stop       # stop local and Docker services
+make help       # every target
+```
+
+### Tests
+
+```bash
+poetry run pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_embedding.py   # no API keys needed
+make test       # everything; needs RAPID_API_KEY and OPENAI_API_KEY
+make coverage   # with a coverage report
+```
+
+### API reference
+
+Interactive docs at http://localhost:8000/docs while the backend runs. The same contract is in `openapi.json`; regenerate it with `make openapi`. Route groups: `/auth` (register, login, logout, password reset), `/jobs` (search, list, save, pass, tracked jobs and status), `/resumes` (upload, edit, suggest titles, optimize, generate, download Word), `/similarity/update`, `/onboarding/process`, `/health`, `/stats`.
+
+### Documentation
 
 | Read this | For |
 |---|---|
@@ -208,96 +164,26 @@ GPT Job Hunter needs two API keys to function:
 | [docs/decisions/](docs/decisions/README.md) | Architecture decision records: why embeddings, why two services, why SQLite, why JSearch, how accounts work, why one container |
 | [docs/runbooks/](docs/README.md#runbooks) | Step by step: local development, Docker, keys, search and rate limits, match scores, database backup, accounts |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and submit a change |
-| [API reference](http://localhost:8000/docs) | Interactive, while the backend runs. The same contract is in `openapi.json` |
 | [CLAUDE.md](CLAUDE.md) | Short guide for coding agents working in this repository |
 
----
+### Contributing
 
-## 🤝 Contributing
-
-Contributions are welcome. The short version:
-
-1. Find or open the issue your change closes
-2. Fork, then branch from `main` with the issue number in the name (`fix/165-rate-limit-backoff`)
-3. Make the change with a test
-4. Run the tests that need no API keys: `poetry run pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_embedding.py`
-5. Open a pull request whose body contains `Closes #<issue number>`
+1. Find or open the issue your change closes.
+2. Fork, then branch from `main` with the issue number in the name (`fix/165-rate-limit-backoff`).
+3. Make the change with a test.
+4. Run the tests that need no API keys (command above).
+5. Open a pull request whose body contains `Closes #<issue number>`.
 
 The full guide, including which docs to update with which change, is [CONTRIBUTING.md](CONTRIBUTING.md).
 
----
+### Support
 
-## 📈 Roadmap
+- [GitHub Issues](https://github.com/espin086/GPT-Jobhunter/issues)
+- [GitHub Discussions](https://github.com/espin086/GPT-Jobhunter/discussions)
+- Something broken? Start with the "If it fails" table in the matching [runbook](docs/README.md#runbooks).
 
-### ✅ Recently Completed
-- [x] **Automatic Resume Analysis** - Zero-click workflow that analyzes resumes instantly after onboarding
-- [x] **Streamlined Onboarding** - Auto-redirect to optimization results with pre-populated insights
-- [x] **ATS Resume Optimizer** - AI-powered resume analysis with compatibility scores and keyword suggestions
+## License
 
-### 🚀 Coming Soon
-- [ ] **Browser Extension** - Apply directly from LinkedIn/Indeed
-- [ ] **Email Alerts** - Get notified of new high-match jobs
-- [ ] **Cover Letter Generator** - AI-powered cover letters for each application
-- [ ] **Interview Prep** - AI-generated interview questions for each job
-- [ ] **Salary Insights** - Market data for each position
-- [ ] **Multi-User Support** - Team job hunting for bootcamps/universities
-- [ ] **Mobile App** - Track applications on the go
+MIT. See [LICENSE.md](LICENSE.md).
 
----
-
-## 💡 Use Cases
-
-### For Individuals
-- **Active Job Seekers** - Apply to 3x more relevant jobs in the same time
-- **Passive Candidates** - Keep an eye on opportunities that match your skills
-- **Career Explorers** - Discover what roles you're qualified for
-
-### For Organizations
-- **Bootcamp Students** - Help graduates find their first tech role
-- **University Career Centers** - Support students in their job search
-- **Recruiting Agencies** - Match candidates to opportunities faster
-
----
-
-## 🐛 Known Limitations
-
-- Currently searches US-based job listings only
-- Requires paid OpenAI API access for resume matching
-- Best results with tech/professional roles
-- Job data freshness depends on RapidAPI provider
-- Built for one person on one machine. Match scores and dismissed jobs are shared across accounts, and several API routes need no login. Read the [known gaps](docs/architecture/c4.md#known-gaps) before putting it on a shared or public host
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE.md) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- OpenAI for their incredible embedding models
-- The Streamlit team for making beautiful UIs easy
-- FastAPI for the blazing-fast backend framework
-- All the open-source contributors who made this possible
-
----
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/espin086/GPT-Jobhunter/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/espin086/GPT-Jobhunter/discussions)
-- **Something broken?** Start with the "If it fails" table in the matching [runbook](docs/README.md#runbooks)
-
----
-
-<div align="center">
-
-**⭐ Star this repo if GPT Job Hunter helped you land your dream job! ⭐**
-
-Made with ❤️ by job seekers, for job seekers
-
-[Get Started](QUICKSTART.md) • [Report Bug](https://github.com/espin086/GPT-Jobhunter/issues) • [Request Feature](https://github.com/espin086/GPT-Jobhunter/issues)
-
-</div>
+If this project helped your search, a star on the repo is appreciated.
