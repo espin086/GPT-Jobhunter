@@ -12,6 +12,8 @@ import json
 from typing import List, Dict, Any, Optional
 import os
 
+from jobhunter.frontend.theme import apply_theme, ats_score_class
+
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -27,147 +29,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for a cleaner, more modern look with job cards
-st.markdown("""
-<style>
-.main-header {
-    font-size: 3rem;
-    font-weight: 700;
-    background: linear-gradient(90deg, #1e88e5 0%, #7b1fa2 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-align: center;
-    margin-bottom: 0.5rem;
-}
-.subtitle {
-    font-size: 1.2rem;
-    color: #666;
-    text-align: center;
-    margin-bottom: 2rem;
-}
-/* Cleaner spacing */
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-}
-/* Make buttons more prominent */
-.stButton>button {
-    width: 100%;
-    background: linear-gradient(90deg, #1e88e5 0%, #1976d2 100%);
-    color: white;
-    border: none;
-    padding: 0.75rem 1.5rem;
-    font-weight: 600;
-    border-radius: 8px;
-    transition: all 0.3s ease;
-}
-.stButton>button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
-}
-/* Cleaner dataframe styling */
-.dataframe {
-    font-size: 0.9rem;
-}
-/* Better expander styling */
-.streamlit-expanderHeader {
-    font-weight: 600;
-    color: #1e88e5;
-}
-
-/* Job Card Styling */
-.job-card {
-    background: white;
-    border: 1px solid #e0e0e0;
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    transition: all 0.3s ease;
-    position: relative;
-}
-.job-card:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-    transform: translateY(-2px);
-    border-color: #1e88e5;
-}
-.match-score {
-    display: inline-block;
-    padding: 0.4rem 0.8rem;
-    border-radius: 20px;
-    font-weight: 700;
-    font-size: 0.9rem;
-    margin-bottom: 0.5rem;
-}
-.match-high {
-    background: #d4edda;
-    color: #155724;
-}
-.match-medium {
-    background: #fff3cd;
-    color: #856404;
-}
-.match-low {
-    background: #f8f9fa;
-    color: #6c757d;
-}
-.job-title {
-    font-size: 1.4rem;
-    font-weight: 700;
-    color: #1e88e5;
-    margin: 0.5rem 0;
-    line-height: 1.3;
-}
-.job-company {
-    font-size: 1.1rem;
-    color: #333;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-}
-.job-meta {
-    color: #666;
-    font-size: 0.95rem;
-    margin: 0.5rem 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: center;
-}
-.job-badge {
-    display: inline-block;
-    padding: 0.25rem 0.6rem;
-    border-radius: 12px;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-.badge-remote {
-    background: #e3f2fd;
-    color: #1976d2;
-}
-.badge-hybrid {
-    background: #fff3e0;
-    color: #f57c00;
-}
-.badge-onsite {
-    background: #f5f5f5;
-    color: #616161;
-}
-.badge-salary {
-    background: #e8f5e9;
-    color: #2e7d32;
-    font-weight: 700;
-}
-.job-date {
-    color: #999;
-    font-size: 0.85rem;
-}
-.job-actions {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid #e0e0e0;
-}
-</style>
-""", unsafe_allow_html=True)
+apply_theme()
 
 
 def make_api_request(method: str, endpoint: str, timeout: int = 30, **kwargs) -> Dict[str, Any]:
@@ -312,7 +174,7 @@ def is_logged_in() -> bool:
 
 def show_login_page():
     """Display login/register page."""
-    st.markdown('<h1 class="main-header">🔍 GPT Job Hunter</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>', unsafe_allow_html=True)
     st.markdown('<p class="subtitle">AI-powered job search with intelligent resume matching</p>', unsafe_allow_html=True)
 
     st.markdown("---")
@@ -735,7 +597,7 @@ def render_job_card(job: Dict[str, Any], index: int):
 
     # Build card HTML - ensure it's always valid with no conditional structure
     card_html = f"""<div class="job-card">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
+    <div class="job-card-top">
         <span class="match-score {match_class}">{match_emoji} {int(similarity * 100)}% Match</span>
         {salary_badge_html}
     </div>
@@ -759,11 +621,11 @@ def render_job_card(job: Dict[str, Any], index: int):
         if apply_link:
             # Use markdown link styled as button for older Streamlit versions
             st.markdown(
-                f'<a href="{apply_link}" target="_blank" style="display: inline-block; padding: 0.5rem 1rem; background: linear-gradient(90deg, #1e88e5 0%, #1976d2 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 600; text-align: center; width: 100%;">🚀 Apply Now</a>',
+                f'<a class="btn-link" href="{apply_link}" target="_blank" rel="noopener noreferrer">Apply now</a>',
                 unsafe_allow_html=True
             )
         else:
-            st.markdown('<div style="padding: 0.5rem; text-align: center; color: #999;">No link</div>', unsafe_allow_html=True)
+            st.markdown('<div class="no-link">No link</div>', unsafe_allow_html=True)
     with col2:
         if st.button("🔖 Save", key=f"save_{index}", use_container_width=True):
             job_id = job.get("id")
@@ -874,7 +736,7 @@ def show_onboarding_screen(resume_name: str):
     import random
 
     # Full-page onboarding view
-    st.markdown('<h1 class="main-header">🚀 Setting Up Your Job Hunt</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="main-header">Setting up your job hunt</h1>', unsafe_allow_html=True)
     st.markdown('<p class="subtitle">Hang tight! We\'re doing the heavy lifting so you don\'t have to.</p>', unsafe_allow_html=True)
 
     st.markdown("---")
@@ -906,10 +768,10 @@ def show_onboarding_screen(resume_name: str):
             step_info = STEP_DETAILS[step_name]
             step_placeholders[step_name] = st.empty()
             step_placeholders[step_name].markdown(f"""
-            <div style="background: #f5f5f5; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; border-left: 4px solid #ddd;">
-                <span style="font-size: 1.2rem;">⏳</span>
+            <div class="callout">
+                <span>⏳</span>
                 <strong>{step_info['name']}</strong>
-                <span style="color: #999; margin-left: 0.5rem;">Pending...</span>
+                <span class="status">Pending</span>
             </div>
             """, unsafe_allow_html=True)
 
@@ -945,32 +807,32 @@ def show_onboarding_screen(resume_name: str):
                 if step_name == "job_title_suggestions" and step_data:
                     suggestions = step_data.get("suggestions", [])
                     if suggestions:
-                        detail_text = f"<br><span style='color: #666; font-size: 0.9rem;'>→ Suggested: {', '.join(suggestions)}</span>"
+                        detail_text = f"<span class='detail'>→ Suggested: {', '.join(suggestions)}</span>"
                 elif step_name == "job_search" and step_data:
                     total_jobs = step_data.get("total_jobs", 0)
-                    detail_text = f"<br><span style='color: #666; font-size: 0.9rem;'>→ Found {total_jobs} jobs!</span>"
+                    detail_text = f"<span class='detail'>→ Found {total_jobs} jobs!</span>"
                 elif step_name == "similarity_calculation" and step_data:
                     jobs_updated = step_data.get("jobs_updated", 0)
-                    detail_text = f"<br><span style='color: #666; font-size: 0.9rem;'>→ Scored {jobs_updated} jobs</span>"
+                    detail_text = f"<span class='detail'>→ Scored {jobs_updated} jobs</span>"
                 elif step_name == "resume_optimization" and step_data:
                     score = step_data.get("overall_score", 0)
-                    detail_text = f"<br><span style='color: #666; font-size: 0.9rem;'>→ ATS Score: {score}/100</span>"
+                    detail_text = f"<span class='detail'>→ ATS Score: {score}/100</span>"
 
                 step_placeholders[step_name].markdown(f"""
-                <div style="background: #d4edda; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; border-left: 4px solid #28a745;">
-                    <span style="font-size: 1.2rem;">✅</span>
+                <div class="callout callout-success">
+                    <span>✅</span>
                     <strong>{step_info['name']}</strong>
-                    <span style="color: #155724; margin-left: 0.5rem;">{step_info.get('complete_message', 'Complete!')}</span>
+                    <span class="status">{step_info.get('complete_message', 'Complete!')}</span>
                     {detail_text}
                 </div>
                 """, unsafe_allow_html=True)
             else:
                 # Show failure state
                 step_placeholders[step_name].markdown(f"""
-                <div style="background: #fff3cd; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; border-left: 4px solid #ffc107;">
-                    <span style="font-size: 1.2rem;">⚠️</span>
+                <div class="callout callout-warning">
+                    <span>⚠️</span>
                     <strong>{step_info['name']}</strong>
-                    <span style="color: #856404; margin-left: 0.5rem;">{step_message[:50]}...</span>
+                    <span class="status">{step_message[:50]}...</span>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -1070,7 +932,7 @@ def main():
         return
     
     # Main header with improved styling
-    st.markdown('<h1 class="main-header">🔍 GPT Job Hunter</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>', unsafe_allow_html=True)
     st.markdown('<p class="subtitle">AI-powered job search with intelligent resume matching</p>', unsafe_allow_html=True)
     
     # Initialize session state
@@ -1104,10 +966,9 @@ def main():
         if is_logged_in() and "user_info" in st.session_state:
             user_info = st.session_state.user_info
             st.markdown(f"""
-            <div style="background: linear-gradient(90deg, #1e88e5 0%, #7b1fa2 100%);
-                        padding: 1rem; border-radius: 8px; margin-bottom: 1rem; color: white;">
-                <div style="font-weight: 600; font-size: 0.9rem;">👤 {user_info.get('username', 'User')}</div>
-                <div style="font-size: 0.75rem; opacity: 0.9;">{user_info.get('email', '')}</div>
+            <div class="user-chip">
+                <div class="name">👤 {user_info.get('username', 'User')}</div>
+                <div class="email">{user_info.get('email', '')}</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -1550,28 +1411,25 @@ def main():
                     col1, col2, col3 = st.columns([1, 2, 1])
                     with col2:
                         # Determine score color
+                        score_class = ats_score_class(score)
                         if score >= 80:
-                            score_color = "#28a745"  # Green
                             score_emoji = "🌟"
                             score_label = "Excellent"
                         elif score >= 60:
-                            score_color = "#ffc107"  # Yellow
                             score_emoji = "👍"
                             score_label = "Good"
                         elif score >= 40:
-                            score_color = "#fd7e14"  # Orange
                             score_emoji = "📈"
                             score_label = "Needs Improvement"
                         else:
-                            score_color = "#dc3545"  # Red
                             score_emoji = "⚠️"
                             score_label = "Needs Work"
 
                         st.markdown(f"""
-                        <div style="text-align: center; padding: 2rem; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border-radius: 16px; margin-bottom: 1rem;">
-                            <div style="font-size: 4rem; font-weight: 700; color: {score_color};">{score}</div>
-                            <div style="font-size: 1.2rem; color: #666;">ATS Compatibility Score</div>
-                            <div style="font-size: 1.5rem; margin-top: 0.5rem;">{score_emoji} {score_label}</div>
+                        <div class="ats-score">
+                            <div class="value {score_class}">{score}</div>
+                            <div class="label">ATS compatibility score</div>
+                            <div class="verdict {score_class}">{score_emoji} {score_label}</div>
                         </div>
                         """, unsafe_allow_html=True)
 
@@ -1593,7 +1451,7 @@ def main():
                         for i, keyword in enumerate(missing_keywords):
                             with cols[i % 4]:
                                 st.markdown(f"""
-                                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 0.5rem 0.75rem; border-radius: 16px; font-weight: 600; font-size: 0.85rem; text-align: center; margin-bottom: 0.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">
+                                <div class="keyword-chip">
                                     {keyword}
                                 </div>
                                 """, unsafe_allow_html=True)
@@ -1623,10 +1481,10 @@ def main():
                                 col1, col2 = st.columns([3, 2])
                                 with col1:
                                     st.markdown(f"""
-                                    <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; border-left: 4px solid #1e88e5;">
-                                        <span style="color: #dc3545; text-decoration: line-through;">{current}</span>
-                                        <span style="margin: 0 0.5rem;">→</span>
-                                        <span style="color: #28a745; font-weight: 600;">{suggested}</span>
+                                    <div class="callout callout-accent">
+                                        <span class="kw-old">{current}</span>
+                                        <span class="kw-arrow">→</span>
+                                        <span class="kw-new">{suggested}</span>
                                     </div>
                                     """, unsafe_allow_html=True)
                                 with col2:
@@ -1644,7 +1502,7 @@ def main():
                     if ats_tips:
                         for i, tip in enumerate(ats_tips, 1):
                             st.markdown(f"""
-                            <div style="background: #e8f5e9; padding: 1rem; border-radius: 8px; margin-bottom: 0.75rem; border-left: 4px solid #28a745;">
+                            <div class="callout callout-success">
                                 <strong>{i}.</strong> {tip}
                             </div>
                             """, unsafe_allow_html=True)
@@ -1715,22 +1573,7 @@ def main():
                         with col2:
                             # PDF download using browser print
                             st.markdown("""
-                            <style>
-                            .pdf-button {
-                                display: inline-block;
-                                padding: 0.5rem 1rem;
-                                background: linear-gradient(90deg, #1e88e5 0%, #1976d2 100%);
-                                color: white;
-                                text-decoration: none;
-                                border-radius: 8px;
-                                font-weight: 600;
-                                text-align: center;
-                                width: 100%;
-                                border: none;
-                                cursor: pointer;
-                            }
-                            </style>
-                            <button class="pdf-button" onclick="window.print()">📄 Download as PDF</button>
+                            <button class="btn-link" onclick="window.print()">📄 Download as PDF</button>
                             """, unsafe_allow_html=True)
 
                         st.divider()
@@ -1887,11 +1730,11 @@ def main():
 
         # Define columns
         columns = [
-            {"key": "apply", "title": "📝 Apply", "color": "#e3f2fd"},
-            {"key": "hr_screen", "title": "📞 HR Screen", "color": "#fff3e0"},
-            {"key": "round_1", "title": "💼 1st Round", "color": "#f3e5f5"},
-            {"key": "round_2", "title": "🎯 2nd Round", "color": "#e8f5e9"},
-            {"key": "rejected", "title": "❌ Rejected/Ghosted", "color": "#ffebee"}
+            {"key": "apply", "title": "📝 Apply"},
+            {"key": "hr_screen", "title": "📞 HR Screen"},
+            {"key": "round_1", "title": "💼 1st Round"},
+            {"key": "round_2", "title": "🎯 2nd Round"},
+            {"key": "rejected", "title": "❌ Rejected/Ghosted"}
         ]
 
         # Create columns for Kanban board
@@ -1901,9 +1744,9 @@ def main():
             with cols[idx]:
                 jobs = tracked_data.get(col_info["key"], [])
                 st.markdown(f"""
-                <div style="background: {col_info['color']}; padding: 0.75rem; border-radius: 8px; margin-bottom: 1rem;">
-                    <h4 style="margin: 0; color: #333;">{col_info['title']}</h4>
-                    <p style="margin: 0; color: #666; font-size: 0.9rem;">{len(jobs)} jobs</p>
+                <div class="lane-header lane-{col_info['key']}">
+                    <h4>{col_info['title']}</h4>
+                    <p>{len(jobs)} jobs</p>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -1922,10 +1765,10 @@ def main():
 
                     # Job card HTML
                     st.markdown(f"""
-                    <div style="background: white; border: 1px solid #ddd; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                        <div style="font-weight: 600; color: #333; margin-bottom: 0.25rem;">{job_title}</div>
-                        <div style="color: #666; font-size: 0.85rem; margin-bottom: 0.5rem;">{company}</div>
-                        <div style="font-size: 0.8rem; color: #999;">Match: {int(similarity * 100)}%</div>
+                    <div class="lane-card">
+                        <div class="title">{job_title}</div>
+                        <div class="company">{company}</div>
+                        <div class="match">Match: {int(similarity * 100)}%</div>
                     </div>
                     """, unsafe_allow_html=True)
 

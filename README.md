@@ -31,15 +31,21 @@ The full flow, from resume upload to ranked matches:
 
 [![GPT Job Hunter demo](https://img.youtube.com/vi/4583HitSHdg/maxresdefault.jpg)](https://youtu.be/4583HitSHdg)
 
+Screenshots are from the dark theme built on the [ui-ux-designs](https://github.com/espin086/ui-ux-designs-) tokens, with demo data.
+
+Sign in:
+
+![Login](images/jobhunter_login.png)
+
 ATS score for a resume:
 
 ![ATS score](images/jobhunter_ats_score.png)
 
-Missing keywords and tips:
+ATS tips:
 
 ![ATS optimization tips](images/jobhunter_ats_optimization_tips.png)
 
-Job title suggestions and ranked matches:
+Ranked matches, with match score, salary and work style on each card:
 
 ![Job matches](images/jobhunter_jobmatches.png)
 

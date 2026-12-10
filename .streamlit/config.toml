@@ -1,0 +1,10 @@
+# Themes Streamlit's own widgets with the design tokens in jobhunter/frontend/theme.py.
+# Keep the two in step.
+[theme]
+base = "dark"
+primaryColor = "#58a6ff"
+backgroundColor = "#0d1117"
+secondaryBackgroundColor = "#161b22"
+textColor = "#e6edf3"
+borderColor = "#30363d"
+font = "sans serif"
