@@ -36,14 +36,15 @@ flowchart LR
 
 ### Agents cannot delete or overwrite
 
-No tool deletes or overwrites anything. The client in
+No tool deletes anything or overwrites what you entered (resumes, tracked jobs). The client in
 `jobhunter_mcp/client.py` only sends requests that match `ALLOWED_ROUTES`, and refuses
 everything else before it leaves the process: every `DELETE`, replacing a resume
 (`PUT /resumes/{name}`), hiding a job for every user (`POST /jobs/pass`), and
 `POST /initialize`. `add_resume` checks the name first and will not replace a resume
-that exists. Deleting, renaming and hiding stay in the web UI. `score_jobs` does replace
-the stored match scores, which are computed, not entered by you: each job keeps one score,
-shared by every account, from the latest run. A test calls every tool
+that exists. Deleting, renaming and hiding stay in the web UI. Computed data is refreshed:
+`search_jobs` updates fetched postings, `score_jobs` and `run_onboarding` rewrite the match
+scores (one per job, shared by every account), and `optimize_resume` replaces its saved
+analysis for that resume. A test calls every tool
 and checks each request against the list.
 
 Over HTTP the server also accepts only `localhost`, `127.0.0.1` and `[::1]` in the `Host`

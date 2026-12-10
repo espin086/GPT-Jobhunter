@@ -64,8 +64,8 @@ mcp_server/.venv/bin/python -m pytest mcp_server/tests -q
 ```
 A new backend route that agents should use gets a tool in `mcp_server/jobhunter_mcp/server.py`,
 its method and path in `ALLOWED_ROUTES` in `client.py`, a test, and a row in the tool table of
-`mcp_server/README.md`. Never allowlist a route that deletes or overwrites data: agents must not
-delete anything.
+`mcp_server/README.md`. Never allowlist a route that deletes data or overwrites what a user entered: agents must
+not delete anything.
 
 ### Other Common Commands
 ```bash

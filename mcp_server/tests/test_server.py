@@ -78,6 +78,15 @@ class FakeBackend:
                 "resume_similarity": 0.83,
             }
             return httpx.Response(200, json={"apply": [tracked], "rejected": []})
+        if path == "/jobs/search" and body and body.get("job_titles") == ["nothing"]:
+            return httpx.Response(
+                200,
+                json={
+                    "success": False,
+                    "message": "No jobs found",
+                    "total_jobs_found": 0,
+                },
+            )
         if path == "/jobs/save" and body and body.get("job_id") == 404:
             return httpx.Response(
                 200, json={"success": False, "message": "Job 404 not found"}
@@ -459,3 +468,11 @@ def test_a_tracker_call_the_backend_did_not_apply_is_an_error():
     is_error, text = call(make(FakeBackend()), "save_job", {"job_id": 404})
     assert is_error
     assert "Job 404 not found" in text
+
+
+def test_a_search_with_no_results_is_not_an_error():
+    is_error, data = call(
+        make(FakeBackend()), "search_jobs", {"job_titles": ["nothing"]}
+    )
+    assert not is_error
+    assert data["total_jobs_found"] == 0

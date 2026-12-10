@@ -4,7 +4,7 @@
 - [x] 1.2 HTTP client: login from `JOBHUNTER_USERNAME` / `JOBHUNTER_PASSWORD`, one re-login on 401, readable errors
 - [x] 1.3 14 tools, each one backend call; each description says whether it calls a paid API
 - [x] 1.4 `list_jobs` capped at 50 per page, descriptions only on request; tracked jobs keep `job_id`
-- [x] 1.5 Keyless tests through a real MCP client session against a fake backend (25)
+- [x] 1.5 Keyless tests through a real MCP client session against a fake backend (33)
 - [x] 1.6 Route allowlist in the client: no `DELETE`, no `PUT /resumes/{name}`, no `/jobs/pass`, no `/initialize`; `add_resume` refuses an existing name; a test checks every tool's requests
 
 ## 2. Deployment

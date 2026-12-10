@@ -89,7 +89,7 @@ claude mcp add --transport http --scope user jobhunter http://127.0.0.1:8765/mcp
 codex mcp add jobhunter --url http://127.0.0.1:8765/mcp                             # Codex
 ```
 
-Agents can search, score, add resumes and move jobs on the tracker, but cannot delete or overwrite anything: the server refuses those requests before they reach the app.
+Agents can search, score, add resumes and move jobs on the tracker, but cannot delete anything or overwrite your resumes: the server refuses those requests before they reach the app.
 
 [mcp_server/README.md](mcp_server/README.md) has the full guide: the 14 tools, Claude Desktop, running without Docker, the Codex timeout setting and a failure table.
 

@@ -138,9 +138,16 @@ class JobHunterClient:
             raise JobHunterError(
                 f"{method} {path} failed ({response.status_code}): {_detail(response)}"
             )
-        body = response.json()
-        # Some routes answer 200 with {"success": false, "message": ...} when nothing
-        # changed (an unknown job, a job not on your tracker). Report that as a failure.
+        return response.json()
+
+    def change(self, method: str, path: str, **kwargs: Any) -> Any:
+        """Send a write that must take effect.
+
+        The tracker routes answer 200 with {"success": false, "message": ...} when nothing
+        changed (an unknown job, a job not on your tracker). Report that as a failure.
+        A search with no results also says success false, so only use this for writes.
+        """
+        body = self.request(method, path, **kwargs)
         if isinstance(body, dict) and body.get("success") is False:
             raise JobHunterError(
                 f"{method} {path} did not succeed: {body.get('message') or body}"

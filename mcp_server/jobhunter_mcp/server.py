@@ -22,9 +22,11 @@ Typical flow: add_resume -> suggest_job_titles -> search_jobs -> score_jobs ->
 list_jobs (sorted by score) -> save_job -> move_job as the application progresses.
 Each tool says whether it calls JSearch or OpenAI (paid); the others only read or write
 the local database. Run search_jobs only when the user wants fresh jobs.
-This server never deletes or overwrites anything: no tool removes a resume, a job or a
-tracked job, and add_resume refuses a name that already exists. Point the user to the
-web UI for those.
+This server never deletes anything and never overwrites what the user entered: no tool
+removes a resume, a job or a tracked job, and add_resume refuses a name that already
+exists. Computed data is refreshed: search_jobs updates fetched postings, score_jobs and
+run_onboarding rewrite the match scores, optimize_resume replaces its saved analysis.
+Point the user to the web UI for deleting, renaming or hiding.
 """
 
 # Fields an agent needs to judge a job without reading the full posting.
@@ -290,7 +292,7 @@ def build_server(
     @mcp.tool()
     def save_job(job_id: int) -> dict[str, Any]:
         """Add a job (the id from list_jobs) to your application tracker with status 'apply'. No outside calls."""
-        return api.request("POST", "/jobs/save", json={"job_id": job_id})
+        return api.change("POST", "/jobs/save", json={"job_id": job_id})
 
     @mcp.tool()
     def list_tracked_jobs() -> dict[str, Any]:
@@ -311,7 +313,7 @@ def build_server(
     @mcp.tool()
     def move_job(job_id: int, status: TrackingStatus) -> dict[str, Any]:
         """Move a tracked job to another stage of the application process. No outside calls."""
-        return api.request(
+        return api.change(
             "PUT",
             f"/jobs/tracked/{job_id}/status",
             json={"job_id": job_id, "new_status": status},
