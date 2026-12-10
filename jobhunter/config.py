@@ -31,7 +31,7 @@ TABLE_APPLICATIONS = "applications"
 
 
 # === API Configs ===
-JOB_SEARCH_URL = "https://jsearch.p.rapidapi.com/search"
+JOB_SEARCH_URL = "https://jsearch.p.rapidapi.com/search-v2"
 JOB_SEARCH_X_RAPIDAPI_HOST = "jsearch.p.rapidapi.com"
 
 
