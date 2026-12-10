@@ -23,14 +23,15 @@ jobs:
     - name: Set up Python 3.10
       uses: actions/setup-python@v3
       with:
-        python-version: "3.10"
+        python-version: "3.11"
 
     # Install dependencies
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install flake8 pytest pylint black isort
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        # The app's dependencies live in pyproject.toml (Poetry); requirements.txt was removed.
+        pip install .
 
     # Check Black formatting
     - name: Check Black formatting
