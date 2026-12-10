@@ -20,6 +20,7 @@ accepted record except to mark it superseded.
 | [0004](0004-jsearch-as-the-job-source-with-file-staged-etl.md) | JSearch on RapidAPI as the only job source, loaded through file-staged extract, transform and load | 2023-09-06 | accepted |
 | [0005](0005-jwt-accounts-over-a-shared-job-table.md) | Accounts with JWT bearer tokens; resumes and tracking per user over a shared job table | 2025-12-13 | accepted |
 | [0006](0006-one-container-two-processes.md) | One Docker image that runs both processes under supervisord | 2025-07-02 | accepted |
+| [0007](0007-jsearch-search-v2-and-a-database-volume.md) | JSearch `/search-v2`, and a Docker volume for the database | 2026-12-10 | accepted; supersedes the endpoint in 0004 |
 
 Diagrams: [../architecture/c4.md](../architecture/c4.md).
 

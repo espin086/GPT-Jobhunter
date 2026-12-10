@@ -24,14 +24,15 @@ for path in [RAW_DATA_PATH, PROCESSED_DATA_PATH, Path(RESUME_PATH).parent]:
 
 # === Database Configs ===
 # Use absolute path to ensure consistent database location regardless of working directory
-DATABASE = str(MODULE_DIR / "all_jobs.db")
+# DATABASE_PATH lets Docker keep the database on a volume, outside the image
+DATABASE = os.getenv("DATABASE_PATH") or str(MODULE_DIR / "all_jobs.db")
 TABLE_JOBS_NEW = "jobs_new"
 TABLE_RESUMES = "resumes"
 TABLE_APPLICATIONS = "applications"
 
 
 # === API Configs ===
-JOB_SEARCH_URL = "https://jsearch.p.rapidapi.com/search"
+JOB_SEARCH_URL = "https://jsearch.p.rapidapi.com/search-v2"
 JOB_SEARCH_X_RAPIDAPI_HOST = "jsearch.p.rapidapi.com"
 
 

@@ -100,7 +100,10 @@ def search_jobs(search_term, page=1, country="us", date_posted="all", delay=DELA
             # Parse response
             json_object = response.json()
             json_response_data = json_object.get("data")
-            
+            # search-v2 nests the job list under data["jobs"]
+            if isinstance(json_response_data, dict):
+                json_response_data = json_response_data.get("jobs")
+
             if not json_response_data:
                 logging.warning(f"No jobs found for search term: '{search_term}' on page {page}.")
                 raise ValueError(f"No jobs found for search term: '{search_term}' on page {page}")

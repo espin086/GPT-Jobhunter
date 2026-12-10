@@ -101,16 +101,16 @@ The backend log contains token fragments and password reset tokens
 
 ## About `docker-compose.yml`
 
-The Compose file in the repository is not the same deployment as `make prod`, and as
-written it is not safe to rely on:
+`docker compose up --build -d` is a second way to run the app, and since
+[issue #198: Job search fails: JSearch retired /search, now /search-v2](https://github.com/espin086/GPT-Jobhunter/issues/198) it is safe to rely on:
 
-- It does not pass `JWT_SECRET_KEY`, so tokens are signed with the default string from the
-  source.
-- It mounts `./all_jobs.db` to `/app/all_jobs.db`, but the app writes to
-  `/app/jobhunter/all_jobs.db`. The mount persists nothing, and if `./all_jobs.db` does not
-  exist on the host Docker creates a directory with that name.
+- It reads `.env` when the file exists, so `JWT_SECRET_KEY` reaches the container.
+- It keeps the database on the named volume `jobhunter-db`, mounted at `/app/dbdata`, and
+  sets `DATABASE_PATH=/app/dbdata/all_jobs.db`. `docker compose down` and a rebuild keep
+  every account, resume and posting. Only `docker compose down -v` deletes the volume.
+- Back up with `docker compose cp gpt-jobhunter:/app/dbdata/all_jobs.db ./all_jobs.backup.db`.
 
-Use `make prod` until the Compose file is corrected.
+The `make prod` deployment above still has no volume, so the warnings about it stand.
 
 ## Before exposing it beyond your own machine
 
