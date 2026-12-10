@@ -24,8 +24,8 @@ Each tool says whether it calls JSearch or OpenAI (paid); the others only read o
 the local database. Run search_jobs only when the user wants fresh jobs.
 This server never deletes anything and never overwrites what the user entered: no tool
 removes a resume, a job or a tracked job, and add_resume refuses a name that already
-exists. Computed data is refreshed: search_jobs updates fetched postings, score_jobs and
-run_onboarding rewrite the match scores, optimize_resume replaces its saved analysis.
+exists. Computed data is refreshed: search_jobs updates fetched postings, and score_jobs
+and run_onboarding rewrite the match scores.
 Point the user to the web UI for deleting, renaming or hiding.
 """
 
