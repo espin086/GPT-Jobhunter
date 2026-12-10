@@ -208,6 +208,15 @@ class ResumeService:
             raise
 
 
+def remote_values(is_remote: bool) -> Tuple[str, str]:
+    """Stored job_is_remote values for a remote filter.
+
+    The importer writes "Remote" / "Not Remote" (dataTransformer.transform_job_is_remote);
+    older rows hold "Yes" / "No". Match both so the filter finds every row.
+    """
+    return ("Remote", "Yes") if is_remote else ("Not Remote", "No")
+
+
 class JobDataService:
     """Service for job data operations."""
     
@@ -264,9 +273,8 @@ class JobDataService:
                 params.append(f"%{filter_request.job_type}%")
             
             if filter_request.is_remote is not None:
-                remote_value = "Yes" if filter_request.is_remote else "No"
-                base_query += " AND job_is_remote = ?"
-                params.append(remote_value)
+                base_query += " AND job_is_remote IN (?, ?)"
+                params.extend(remote_values(filter_request.is_remote))
             
             if filter_request.min_salary is not None:
                 base_query += " AND salary_low >= ?"
@@ -838,9 +846,8 @@ class ResumeOptimizerService:
 
                 # Remote filter
                 if filters.get("is_remote") is not None:
-                    remote_value = "Yes" if filters["is_remote"] else "No"
-                    query += " AND job_is_remote = ?"
-                    params.append(remote_value)
+                    query += " AND job_is_remote IN (?, ?)"
+                    params.extend(remote_values(filters["is_remote"]))
 
                 # Company filter
                 if filters.get("company"):

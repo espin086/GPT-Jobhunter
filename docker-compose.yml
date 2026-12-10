@@ -1,5 +1,8 @@
 version: '3.8'
 
+# Keys and the MCP login come from .env in this folder (copy .env.example).
+# Ports are bound to 127.0.0.1, so only this machine can reach the app and the MCP server.
+
 services:
   gpt-jobhunter:
     build: .
@@ -7,17 +10,17 @@ services:
       - path: .env
         required: false
     ports:
-      - "8000:8000"    # FastAPI backend
-      - "8501:8501"    # Streamlit frontend
+      - "127.0.0.1:8000:8000"    # FastAPI backend
+      - "127.0.0.1:8501:8501"    # Streamlit frontend
     environment:
       - PYTHONPATH=/app
       - BACKEND_URL=http://localhost:8000
-      # Add your API keys here
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - RAPID_API_KEY=${RAPID_API_KEY:-}
+      # The database (jobs, resumes, accounts, tracked jobs) lives on the named volume,
+      # so it survives docker compose down, rebuilds and image upgrades.
       - DATABASE_PATH=/app/dbdata/all_jobs.db
     volumes:
-      # Persist the database across rebuilds (users, resumes, jobs)
       - jobhunter-db:/app/dbdata
     restart: unless-stopped
     healthcheck:
@@ -26,6 +29,22 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+
+  # MCP server for AI agents (Claude Code, Claude Desktop, Codex). It calls the backend
+  # as one Job Hunter user: create that account in the web UI first, then put its
+  # username and password in .env. Connect a client to http://127.0.0.1:8765/mcp.
+  mcp:
+    build: ./mcp_server
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      - JOBHUNTER_API_URL=http://gpt-jobhunter:8000
+      - JOBHUNTER_USERNAME=${JOBHUNTER_USERNAME:-}
+      - JOBHUNTER_PASSWORD=${JOBHUNTER_PASSWORD:-}
+    depends_on:
+      gpt-jobhunter:
+        condition: service_healthy
+    restart: unless-stopped
 
   # Development services - uncomment for separate backend/frontend development
   # backend:
@@ -53,5 +72,6 @@ services:
   #     - ./jobhunter/frontend:/app/jobhunter/frontend
   #   depends_on:
   #     - backend
+
 volumes:
   jobhunter-db:

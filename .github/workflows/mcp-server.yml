@@ -1,0 +1,30 @@
+name: MCP server
+
+# The MCP server is its own package (mcp_server/, ADR 0008) with dependencies the app's
+# pinned FastAPI cannot share, so it is installed and tested in its own job. The tests use
+# a fake backend through a real MCP client session: no API keys, no running app.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: MCP server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the MCP server
+        run: |
+          python -m pip install --upgrade pip
+          pip install "./mcp_server[test]"
+      - name: Test
+        run: pytest mcp_server/tests -v
+      - name: Build the image
+        run: docker build -t jobhunter-mcp ./mcp_server
