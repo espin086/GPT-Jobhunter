@@ -7,9 +7,11 @@ delete it without asking. Time: under a minute for each task.
 | Where the app runs | Database file |
 |---|---|
 | Local | `jobhunter/all_jobs.db` in the repository (ignored by git) |
-| Docker | `/app/jobhunter/all_jobs.db` inside the container |
+| Docker (`make prod`) | `/app/jobhunter/all_jobs.db` inside the container |
+| Docker Compose | `/app/dbdata/all_jobs.db` on the `jobhunter-db` volume; kept by `docker compose down`, deleted by `down -v` |
 
-The path is fixed in `jobhunter/config.py` (`DATABASE`). The `TEST_DATABASE` environment
+The path is set in `jobhunter/config.py` (`DATABASE`) and can be moved with the
+`DATABASE_PATH` environment variable, which is how Docker Compose puts it on a volume. The `TEST_DATABASE` environment
 variable overrides it for part of the code only and exists for the test suite; do not use
 it to move the real database.
 
@@ -24,7 +26,8 @@ sqlite3 jobhunter/all_jobs.db ".backup 'all_jobs.backup.db'"
 Docker:
 
 ```bash
-docker cp gpt-jobhunter:/app/jobhunter/all_jobs.db ./all_jobs.backup.db
+docker cp gpt-jobhunter:/app/jobhunter/all_jobs.db ./all_jobs.backup.db       # make prod
+docker compose cp gpt-jobhunter:/app/dbdata/all_jobs.db ./all_jobs.backup.db       # Docker Compose
 ```
 
 `docker cp` copies the file as it is on disk. Take it when no search is running.
@@ -61,6 +64,10 @@ Docker:
 ```bash
 docker cp ./all_jobs.backup.db gpt-jobhunter:/app/jobhunter/all_jobs.db
 docker restart gpt-jobhunter
+
+# Docker Compose
+docker compose cp ./all_jobs.backup.db gpt-jobhunter:/app/dbdata/all_jobs.db
+docker compose restart gpt-jobhunter
 ```
 
 ## Inspect

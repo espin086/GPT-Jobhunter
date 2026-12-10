@@ -16,6 +16,7 @@ Two things this guide assumes you know: `make dev` deletes the local database ev
   - [Method 1: Using Make (Easiest)](#method-1-using-make-easiest)
   - [Method 2: Docker Compose](#method-2-docker-compose)
   - [Method 3: Manual Setup](#method-3-manual-setup)
+- [Connect an AI Agent (MCP)](#connect-an-ai-agent-mcp)
 - [Configuration](#configuration)
 - [API Keys Setup](#api-keys-setup)
 - [Verification](#verification)
@@ -161,7 +162,14 @@ make stop
 
 ### Method 2: Docker Compose
 
-Best for production deployment or if you don't want to install Python locally.
+Best for production deployment or if you don't want to install Python locally. The
+database lives on the `jobhunter-db` volume, so accounts, resumes, jobs and the tracker
+survive `docker compose down` and rebuilds. The same command also starts the MCP server for
+AI agents (see [Connect an AI Agent](#connect-an-ai-agent-mcp)). Ports are bound to
+`127.0.0.1`.
+
+Upgrading from an older Compose setup? Its database is inside the container: copy it out
+first ([runbook 02](docs/runbooks/02-deploy-with-docker.md#moving-from-an-older-compose-setup)).
 
 #### Setup
 
@@ -172,39 +180,42 @@ cd GPT-Jobhunter
 
 # 2. Configure environment
 cp .env.example .env
-# Edit .env with your API keys
+# Edit .env: OPENAI_API_KEY, RAPID_API_KEY, JWT_SECRET_KEY (openssl rand -hex 32)
 
 # 3. Build and start
-docker-compose up -d
+docker compose up -d --build
 
 # 4. View logs
-docker-compose logs -f
+docker compose logs -f
 
-# 5. Stop services
-docker-compose down
+# 5. Stop services (the data stays on the volume)
+docker compose down
 ```
 
 #### Docker Commands
 
 ```bash
 # Start services
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f backend    # Backend logs
-docker-compose logs -f frontend   # Frontend logs
+docker compose logs -f gpt-jobhunter   # app container (backend and UI logs are in /var/log/supervisor)
+docker compose logs -f mcp             # MCP server
 
 # Restart services
-docker-compose restart
+docker compose restart
 
 # Stop services
-docker-compose down
+docker compose down
 
 # Rebuild after code changes
-docker-compose up -d --build
+docker compose up -d --build
 
-# Clean everything (including volumes)
-docker-compose down -v
+# Back up the database
+docker compose cp gpt-jobhunter:/app/dbdata/all_jobs.db ./all_jobs.backup.db
+
+# Clean everything, INCLUDING THE DATABASE VOLUME (back up first)
+docker compose down -v
 ```
 
 ---
@@ -269,6 +280,37 @@ poetry run uvicorn jobhunter.backend.api:app --host 0.0.0.0 --port 8000 --reload
 export BACKEND_URL=http://localhost:8000  # On Windows: set BACKEND_URL=http://localhost:8000
 poetry run streamlit run jobhunter/frontend/streamlit_app.py --server.port 8501
 ```
+
+---
+
+## Connect an AI Agent (MCP)
+
+GPT Job Hunter includes an MCP server, so Claude Code, Claude Desktop or Codex can search
+jobs, score them against your resume, suggest resume changes and move jobs on your tracker.
+It signs in to the app as one account, so create that account first.
+
+```bash
+# 1. With Docker Compose running (Method 2), register at http://localhost:8501,
+#    then put that account in .env:
+#      JOBHUNTER_USERNAME=<your username or email>
+#      JOBHUNTER_PASSWORD=<your password>
+docker compose up -d
+
+# 2. Connect Claude Code
+claude mcp add --transport http --scope user jobhunter http://127.0.0.1:8765/mcp
+claude mcp list                      # jobhunter: ... Connected
+
+# 3. Or connect Codex
+codex mcp add jobhunter --url http://127.0.0.1:8765/mcp
+# then add  tool_timeout_sec = 600  under [mcp_servers.jobhunter] in ~/.codex/config.toml,
+# so job searches have time to finish
+```
+
+Then ask the agent: "Use jobhunter to list my resumes."
+
+Claude Desktop, running without Docker, the 15 tools and troubleshooting:
+[mcp_server/README.md](mcp_server/README.md). Day-to-day operation:
+[runbook 08](docs/runbooks/08-mcp-server.md).
 
 ---
 

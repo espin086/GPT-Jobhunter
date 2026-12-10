@@ -4,7 +4,7 @@ Each record states one decision that shapes GPT Job Hunter, the options that wer
 taken, and what the decision costs. Read the record before changing the part of the system
 it covers, so the tradeoff is reopened on purpose and not by accident.
 
-These six were written on 2026-11-27 from the code and the README, after the decisions had
+0007 was written with the change it records. The first six were written on 2026-11-27 from the code and the README, after the decisions had
 already shipped. Where the reason was written down at the time (the README gives it for
 0001 and 0002), the record quotes it. Where it was not, the record says so and the
 tradeoffs are a reading of the code, not a memory of the discussion.
@@ -21,6 +21,7 @@ accepted record except to mark it superseded.
 | [0005](0005-jwt-accounts-over-a-shared-job-table.md) | Accounts with JWT bearer tokens; resumes and tracking per user over a shared job table | 2025-12-13 | accepted |
 | [0006](0006-one-container-two-processes.md) | One Docker image that runs both processes under supervisord | 2025-07-02 | accepted |
 | [0007](0007-jsearch-search-v2-and-a-database-volume.md) | JSearch `/search-v2`, and a Docker volume for the database | 2026-12-10 | accepted; supersedes the endpoint in 0004 |
+| [0008](0008-mcp-server-as-a-separate-http-client.md) | An MCP server that calls the REST API from its own package and container | 2026-12-10 | accepted |
 
 Diagrams: [../architecture/c4.md](../architecture/c4.md).
 

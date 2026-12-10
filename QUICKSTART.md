@@ -97,6 +97,7 @@ The app still starts. Accounts, resume upload and the tracker work. Search answe
 |---|---|
 | Keep my data between restarts | [Runbook 01: local development](docs/runbooks/01-local-development.md) |
 | Run it in Docker | [Runbook 02: deploy with Docker](docs/runbooks/02-deploy-with-docker.md) |
+| Use it from Claude Code, Claude Desktop or Codex | [mcp_server/README.md](mcp_server/README.md): Docker Compose plus one `claude mcp add` or `codex mcp add` |
 | Fix 0% scores | [Runbook 05: embeddings and match scores](docs/runbooks/05-embeddings-and-scores.md) |
 | Understand how it fits together | [Architecture (C4 diagrams)](docs/architecture/c4.md) |
 | Know why it was built this way | [Architecture decision records](docs/decisions/README.md) |

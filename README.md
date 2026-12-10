@@ -24,6 +24,7 @@ A job search means reading hundreds of postings to find the few that fit, and a 
 | Apply with a resume that fits the role | A rewrite of your resume aimed at your top matches, downloadable as a Word file. Your experience stays the same; the wording changes |
 | Keep applications organized | A board with five columns: Apply, HR Screen, 1st Round, 2nd Round and Rejected/Ghosted |
 | Use more than one resume | Several stored resumes, one picked per search |
+| Run it from an AI agent | An MCP server, so Claude Code, Claude Desktop or Codex can search, score, rewrite and track for you |
 
 ## See it in action
 
@@ -69,6 +70,26 @@ make dev                 # backend on :8000, app on :8501
 ```
 
 Open http://localhost:8501, create an account and upload a resume. [QUICKSTART.md](QUICKSTART.md) walks each step with a check after it. `make dev` starts from an empty database on every run; to keep your account and jobs between restarts, see [runbook 01](docs/runbooks/01-local-development.md).
+
+### Use it from Claude or Codex (MCP)
+
+GPT Job Hunter ships an [MCP](https://modelcontextprotocol.io) server, so an AI agent can drive it: "find ML engineer jobs in Los Angeles, rank them against my resume and track the top three". Docker Compose runs the app and the server together, with your jobs, resumes and accounts on a volume that survives rebuilds:
+
+```bash
+cp .env.example .env                       # keys, plus JOBHUNTER_USERNAME and JOBHUNTER_PASSWORD
+docker compose up -d --build               # app on :8501, MCP server on :8765
+```
+
+Already running GPT Job Hunter with an older `docker-compose.yml`? Its database lives inside the container, so copy it out before you rebuild: [runbook 02, "Moving from an older Compose setup"](docs/runbooks/02-deploy-with-docker.md#moving-from-an-older-compose-setup).
+
+Register that account at http://localhost:8501, then connect your agent:
+
+```bash
+claude mcp add --transport http --scope user jobhunter http://127.0.0.1:8765/mcp   # Claude Code
+codex mcp add jobhunter --url http://127.0.0.1:8765/mcp                             # Codex
+```
+
+[mcp_server/README.md](mcp_server/README.md) has the full guide: the 15 tools, Claude Desktop, running without Docker, the Codex timeout setting and a failure table.
 
 ## How it works
 
@@ -129,6 +150,7 @@ Known limitations:
 | `jobhunter/frontend/theme.py` | Design tokens and CSS for the UI; colors, spacing and radius come only from here |
 | `.streamlit/config.toml` | Streamlit widget theme; keep it in step with `theme.py` |
 | `jobhunter/` | ETL and helpers: `extract.py`, `dataTransformer.py`, `load.py`, `SQLiteHandler.py`, `textAnalysis.py`, `text_similarity.py`, `cli.py` |
+| `mcp_server/` | MCP server for AI agents: its own package, image and tests; calls the backend over HTTP |
 | `tests/` | pytest suite |
 | `docs/` | Architecture, decision records and runbooks |
 | `openapi.json` | API contract |
@@ -146,6 +168,7 @@ Step by step with a check at each stage: [QUICKSTART.md](QUICKSTART.md). Every i
 ```bash
 make dev        # run locally, auto-reload, resets the database on every start
 make prod       # build and run with Docker
+docker compose up -d --build   # Docker with the database on a volume, plus the MCP server
 make stop       # stop local and Docker services
 make help       # every target
 ```
@@ -156,6 +179,7 @@ make help       # every target
 poetry run pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_embedding.py   # no API keys needed
 make test       # everything; calls live APIs, so it needs RAPID_API_KEY and OPENAI_API_KEY (use keys with a spend limit)
 make coverage   # with a coverage report
+mcp_server/.venv/bin/python -m pytest mcp_server/tests -q   # MCP server; setup in mcp_server/README.md
 ```
 
 ### API reference
@@ -168,9 +192,10 @@ Interactive docs at http://localhost:8000/docs while the backend runs. The same 
 |---|---|
 | [QUICKSTART.md](QUICKSTART.md) | From a fresh clone to ranked jobs in about 15 minutes |
 | [INSTALLATION.md](INSTALLATION.md) | Every install option, in detail |
+| [mcp_server/README.md](mcp_server/README.md) | Connect Claude Code, Claude Desktop or Codex through the MCP server |
 | [docs/architecture/c4.md](docs/architecture/c4.md) | C4 diagrams: context, containers, components, deployment, data model, run sequences, and the known gaps |
-| [docs/decisions/](docs/decisions/README.md) | Architecture decision records: why embeddings, why two services, why SQLite, why JSearch, how accounts work, why one container |
-| [docs/runbooks/](docs/README.md#runbooks) | Step by step: local development, Docker, keys, search and rate limits, match scores, database backup, accounts |
+| [docs/decisions/](docs/decisions/README.md) | Architecture decision records: why embeddings, why two services, why SQLite, why JSearch, how accounts work, why one container, why the MCP server calls the API |
+| [docs/runbooks/](docs/README.md#runbooks) | Step by step: local development, Docker, keys, search and rate limits, match scores, database backup, accounts, the MCP server |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and submit a change |
 | [CLAUDE.md](CLAUDE.md) | Short guide for coding agents working in this repository |
 

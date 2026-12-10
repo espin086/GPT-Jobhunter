@@ -51,6 +51,11 @@ poetry run pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_
 
 # Everything. Needs RAPID_API_KEY and OPENAI_API_KEY in .env, and spends real quota.
 make test
+
+# The MCP server, in its own environment (its dependencies cannot share the app's).
+python3 -m venv mcp_server/.venv
+mcp_server/.venv/bin/python -m pip install -e "./mcp_server[test]"
+mcp_server/.venv/bin/python -m pytest mcp_server/tests -q
 ```
 
 | Test file | Covers | Needs a key |
@@ -61,6 +66,9 @@ make test
 | `test_resume_optimizer.py` | Optimizer service with OpenAI mocked | No |
 | `text_similarity_test.py`, `resume_exists_test.py` | Similarity with the embedding call mocked; the live cases skip themselves without a key | No |
 | `test_repo_hygiene.py` | No generated data, databases or large files are tracked | No |
+| `test_config_db_path.py` | `DATABASE_PATH` moves the database | No |
+| `test_remote_filter.py` | The remote filter matches the values the importer stores | No |
+| `mcp_server/tests/test_server.py` | Every MCP tool through a real MCP client session, against a fake backend | No |
 | `test_embedding.py` | Real embedding calls; fails without the key | `OPENAI_API_KEY` |
 | `search_jobs_test.py` | Real JSearch call; fails at import without the key | `RAPID_API_KEY` |
 
@@ -114,6 +122,7 @@ A change is not done until the page that describes it is right.
 | A decision recorded in an ADR (the database, the job source, auth, the matching method, the container layout) | Add a new record under [docs/decisions/](docs/decisions/README.md) that supersedes the old one |
 | A `make` target, an environment variable, a port, a file path | The [runbook](docs/runbooks/) that uses it, plus `.env.example` for a new variable |
 | Setup steps | [QUICKSTART.md](QUICKSTART.md) and [INSTALLATION.md](INSTALLATION.md) |
+| A backend route an agent should be able to call | A tool in `mcp_server/jobhunter_mcp/server.py`, its test, and the tool table in [mcp_server/README.md](mcp_server/README.md) |
 
 Commands in a runbook are ones somebody ran. If you could not run a step, say so in the
 runbook.
@@ -128,9 +137,10 @@ keyless test command above. A red build check is a real failure.
 OpenAI with real keys and spend quota. Run them locally with `make test` when you touch job
 search or embeddings, and paste the result into the pull request body.
 
-Two more workflows run on every pull request and must pass:
-`secret-scan.yml` (gitleaks over the whole history) and `repo-hygiene.yml`
-(`scripts/check_repo_hygiene.py`, see "Keep data out of git" above).
+Three more workflows run on every pull request and must pass:
+`secret-scan.yml` (gitleaks over the whole history), `repo-hygiene.yml`
+(`scripts/check_repo_hygiene.py`, see "Keep data out of git" above) and `mcp-server.yml`
+(installs `mcp_server/` on its own, runs its tests and builds its image).
 
 ## What not to put in an issue, a commit or a pull request
 

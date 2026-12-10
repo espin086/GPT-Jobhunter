@@ -99,18 +99,55 @@ The backend log contains token fragments and password reset tokens
 `docker restart` does not re-read `.env`. Edit `.env`, back up the database, run
 `make docker-run`, restore the database, then `docker restart gpt-jobhunter`.
 
-## About `docker-compose.yml`
+## Docker Compose: data on a volume, plus the MCP server
 
-`docker compose up --build -d` is a second way to run the app, and since
-[issue #198: Job search fails: JSearch retired /search, now /search-v2](https://github.com/espin086/GPT-Jobhunter/issues/198) it is safe to rely on:
+`docker-compose.yml` is the deployment to use when you want the data to outlive the
+container, or want AI agents to drive the app. Unlike `make prod`, it keeps the database on
+a named volume, so `docker compose down`, rebuilds and upgrades keep every account, resume,
+posting and tracked job. Checked end to end on 2026-12-10: register, save a resume through
+the MCP server, `docker compose down`, `up --force-recreate`, and the resume was still there.
 
-- It reads `.env` when the file exists, so `JWT_SECRET_KEY` reaches the container.
-- It keeps the database on the named volume `jobhunter-db`, mounted at `/app/dbdata`, and
-  sets `DATABASE_PATH=/app/dbdata/all_jobs.db`. `docker compose down` and a rebuild keep
-  every account, resume and posting. Only `docker compose down -v` deletes the volume.
-- Back up with `docker compose cp gpt-jobhunter:/app/dbdata/all_jobs.db ./all_jobs.backup.db`.
+| Piece | Value |
+|---|---|
+| Services | `gpt-jobhunter` (backend 8000, UI 8501) and `mcp` (MCP server 8765) |
+| Ports | Bound to `127.0.0.1` only |
+| Database | `/app/dbdata/all_jobs.db` on the `jobhunter-db` volume (`DATABASE_PATH`) |
+| Secrets | `OPENAI_API_KEY`, `RAPID_API_KEY`, `JWT_SECRET_KEY`, `JOBHUNTER_USERNAME`, `JOBHUNTER_PASSWORD` from `.env` (read when the file exists) |
 
-The `make prod` deployment above still has no volume, so the warnings about it stand.
+```bash
+docker compose up -d --build       # start or update
+docker compose ps                  # gpt-jobhunter "healthy", mcp "Up"
+docker compose logs mcp            # MCP server log; the app's logs are in the supervisor files above
+docker compose down                # stop; the volume and the data stay
+```
+
+`docker compose down -v` deletes the volume and every account with it. Back up first:
+
+```bash
+docker compose cp gpt-jobhunter:/app/dbdata/all_jobs.db ./all_jobs.backup.db
+```
+
+Connecting Claude Code, Claude Desktop or Codex: [mcp_server/README.md](../../mcp_server/README.md)
+and [runbook 08](08-mcp-server.md).
+
+### Moving from an older Compose setup
+
+Compose files from before [issue #198: Job search fails: JSearch retired /search, now /search-v2](https://github.com/espin086/GPT-Jobhunter/issues/198)
+kept the database inside the container, at `/app/jobhunter/all_jobs.db`. If your Compose file
+already has the `jobhunter-db` volume, there is nothing to move. Copy it out before you rebuild, or it is lost with the old
+container:
+
+```bash
+docker compose cp gpt-jobhunter:/app/jobhunter/all_jobs.db ./all_jobs.backup.db   # old container, still running
+git pull
+docker compose up -d --build                                                       # new containers, empty volume
+docker compose cp ./all_jobs.backup.db gpt-jobhunter:/app/dbdata/all_jobs.db
+docker compose restart gpt-jobhunter
+```
+
+Sign in with an existing account to confirm the data came across. These steps were run on
+2026-12-10: an account and resume created under the old Compose file were there after the
+switch, and the MCP server signed in as that account.
 
 ## Before exposing it beyond your own machine
 

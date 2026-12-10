@@ -50,7 +50,20 @@ make prod
 make docker-build    # Build image only
 make docker-run      # Run container only
 make docker-clean    # Remove containers and images
+
+# Docker Compose: database on the jobhunter-db volume, plus the MCP server on 127.0.0.1:8765
+docker compose up -d --build
 ```
+
+### MCP server (`mcp_server/`)
+Its own package and image; it calls the backend over HTTP and must not import `jobhunter`
+(ADR 0008). Its dependencies cannot share the app's environment, so test it in its own venv:
+```bash
+python3 -m venv mcp_server/.venv && mcp_server/.venv/bin/python -m pip install -e "./mcp_server[test]"
+mcp_server/.venv/bin/python -m pytest mcp_server/tests -q
+```
+A new backend route that agents should use gets a tool in `mcp_server/jobhunter_mcp/server.py`,
+a test, and a row in the tool table of `mcp_server/README.md`.
 
 ### Other Common Commands
 ```bash

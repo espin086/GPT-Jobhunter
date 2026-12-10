@@ -8,8 +8,9 @@ Pick the row that matches what you are trying to do.
 |---|---|
 | Try it in 15 minutes | [QUICKSTART.md](../QUICKSTART.md) |
 | See every install option | [INSTALLATION.md](../INSTALLATION.md) |
+| Use it from Claude Code, Claude Desktop or Codex | [mcp_server/README.md](../mcp_server/README.md), then [runbook 08](runbooks/08-mcp-server.md) |
 | Understand the system | [architecture/c4.md](architecture/c4.md): context, containers, components, deployment, data model, run sequences, known gaps |
-| Know why a design choice was made | [decisions/](decisions/README.md): six architecture decision records |
+| Know why a design choice was made | [decisions/](decisions/README.md): seven architecture decision records |
 | Run or fix it | [runbooks/](#runbooks) below |
 | Change the code | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Call the API | `openapi.json` in the repository root, or `http://localhost:8000/docs` while the backend runs |
@@ -28,6 +29,7 @@ with their fixes.
 | [05 Embeddings and match scores](runbooks/05-embeddings-and-scores.md) | Every job shows 0%, or scores look wrong |
 | [06 Database backup and reset](runbooks/06-database-backup-and-reset.md) | Before any update, and when starting over |
 | [07 Accounts and password reset](runbooks/07-accounts-and-password-reset.md) | A user cannot sign in, or an account must be turned off |
+| [08 MCP server for AI agents](runbooks/08-mcp-server.md) | Running the MCP server, changing its account, or an agent cannot reach it |
 
 ## Other files in this folder
 

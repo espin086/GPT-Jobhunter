@@ -14,6 +14,8 @@ at zero. Without the third, anyone can forge a login. Time: about 10 minutes.
 | `JWT_ALGORITHM` | Optional, default `HS256` | |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Optional, default `1440` (24 hours) | |
 | `BACKEND_URL` | Frontend only, default `http://localhost:8000` | |
+| `JOBHUNTER_USERNAME`, `JOBHUNTER_PASSWORD` | The MCP server's sign-in: the Job Hunter account an AI agent acts as ([runbook 08](08-mcp-server.md)) | MCP tools that need an account answer "JOBHUNTER_USERNAME and JOBHUNTER_PASSWORD are not set" |
+| `DATABASE_PATH` | Optional: where the database file lives. Docker Compose sets `/app/dbdata/all_jobs.db`, on a volume | Default `jobhunter/all_jobs.db` |
 
 `.env` is in `.gitignore` and `.dockerignore`. Do not commit it, paste it into an issue, or
 bake it into an image. Use `.env.example` as the template; `.env-template` is an older copy
