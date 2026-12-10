@@ -19,33 +19,35 @@ def temp_db_path(tmp_path_factory):
     db_dir = tmp_path_factory.mktemp("db")
     return db_dir / "test_all_jobs.db"
 
-def test_db_file_creation():
+def test_db_file_creation(tmp_path):
     """Test that the database file can be created."""
     # Import the function
     from jobhunter.SQLiteHandler import create_db_if_not_there
     
-    # Run the function to create the database if needed
-    create_db_if_not_there()
-    
-    # Check that the file exists
-    assert os.path.exists(TEST_DB_PATH), f"Database file was not created at {TEST_DB_PATH}"
-    assert os.path.getsize(TEST_DB_PATH) > 0, "Database file is empty"
-    
-    # Log database information for debugging
-    logger.info(f"Database file created and verified: {TEST_DB_PATH}, size: {os.path.getsize(TEST_DB_PATH)}")
+    # Use a fresh file so the result does not depend on the shared app database
+    db_path = tmp_path / "all_jobs.db"
+    create_db_if_not_there(str(db_path))
 
-def test_tables_exist():
+    # Check that the file exists
+    assert os.path.exists(db_path), f"Database file was not created at {db_path}"
+    assert os.path.getsize(db_path) > 0, "Database file is empty"
+
+    # Log database information for debugging
+    logger.info(f"Database file created and verified: {db_path}, size: {os.path.getsize(db_path)}")
+
+def test_tables_exist(tmp_path):
     """Test that the required tables exist in the database."""
     # Import the function
     from jobhunter.SQLiteHandler import create_db_if_not_there
     from jobhunter.AuthHandler import create_auth_tables
 
-    # Create the database if it doesn't exist
-    create_db_if_not_there()
-    create_auth_tables()
+    # Create the tables in a fresh file so the result does not depend on the shared app database
+    db_path = str(tmp_path / "all_jobs.db")
+    create_db_if_not_there(db_path)
+    create_auth_tables(db_path)
 
     # Connect to the database
-    conn = sqlite3.connect(TEST_DB_PATH)
+    conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
 
     try:
