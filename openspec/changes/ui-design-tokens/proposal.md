@@ -7,8 +7,10 @@ The Streamlit UI hard-codes about 40 light-theme colors and gradients inline, so
 - A new `jobhunter/frontend/theme.py` holds the design tokens from the ui-ux-designs repo (dark; Streamlit sets one widget theme per app, so the light variant is left out) and every CSS rule the frontend uses.
 - `.streamlit/config.toml` gives Streamlit's native widgets the same palette.
 - `streamlit_app.py` replaces inline hex colors and gradients with token-based classes.
-- The README screenshots are retaken from the new UI.
+- `.gitignore` tracks `.streamlit/config.toml`, and the `Dockerfile` copies it into the image.
+- `tests/test_frontend_theme.py` checks for inline colors, raw radii, text contrast and config drift.
+- The README screenshots are retaken from the new UI, and its layout table lists the two new files.
 
 ## Impact
 
-- Affected: `jobhunter/frontend/`, `.streamlit/config.toml`, `README.md`, `images/`. No backend, API or data changes.
+- Affected: `jobhunter/frontend/`, `.streamlit/config.toml`, `.gitignore`, `Dockerfile`, `tests/test_frontend_theme.py`, `README.md`, `images/`. No backend, API or data changes.

@@ -7,6 +7,7 @@ import requests
 import pandas as pd
 import time
 import logging
+import html
 import io
 import json
 from typing import List, Dict, Any, Optional
@@ -807,7 +808,7 @@ def show_onboarding_screen(resume_name: str):
                 if step_name == "job_title_suggestions" and step_data:
                     suggestions = step_data.get("suggestions", [])
                     if suggestions:
-                        detail_text = f"<span class='detail'>→ Suggested: {', '.join(suggestions)}</span>"
+                        detail_text = f"<span class='detail'>→ Suggested: {html.escape(', '.join(suggestions))}</span>"
                 elif step_name == "job_search" and step_data:
                     total_jobs = step_data.get("total_jobs", 0)
                     detail_text = f"<span class='detail'>→ Found {total_jobs} jobs!</span>"

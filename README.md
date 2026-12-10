@@ -126,6 +126,8 @@ Known limitations:
 |---|---|
 | `jobhunter/backend/` | FastAPI app: `api.py` (routes), `services.py` (embeddings, ATS analysis, resume generation), `auth_service.py`, `models.py` |
 | `jobhunter/frontend/streamlit_app.py` | Streamlit app |
+| `jobhunter/frontend/theme.py` | Design tokens and CSS for the UI; colors, spacing and radius come only from here |
+| `.streamlit/config.toml` | Streamlit widget theme; keep it in step with `theme.py` |
 | `jobhunter/` | ETL and helpers: `extract.py`, `dataTransformer.py`, `load.py`, `SQLiteHandler.py`, `textAnalysis.py`, `text_similarity.py`, `cli.py` |
 | `tests/` | pytest suite |
 | `docs/` | Architecture, decision records and runbooks |
