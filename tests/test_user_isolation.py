@@ -25,13 +25,13 @@ from jobhunter.SQLiteHandler import (
 
 
 @pytest.fixture
-def test_db():
+def test_db(monkeypatch):
     """Create a temporary test database with auth and job tables."""
     temp_dir = tempfile.mkdtemp()
     test_db_path = os.path.join(temp_dir, "test_isolation.db")
 
-    # Override database path for tests
-    os.environ['TEST_DATABASE'] = test_db_path
+    # Override database path for tests; monkeypatch restores it afterwards
+    monkeypatch.setenv('TEST_DATABASE', test_db_path)
 
     # Create all required tables
     create_auth_tables(test_db_path)

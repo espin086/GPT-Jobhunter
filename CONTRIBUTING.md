@@ -121,14 +121,12 @@ runbook.
 ## What CI does today
 
 `.github/workflows/python_application.yml` runs on pushes and pull requests to `main`. It
-sets up Python 3.10, installs `flake8 pytest pylint black isort`, looks for a
-`requirements.txt`, runs `black` and `isort`, then `pytest` from inside `tests/`.
+sets up Python 3.11, installs the app with `pip install .`, runs `black` and `isort`, then the
+keyless test command above. A red build check is a real failure.
 
-The project needs Python 3.11 and has no `requirements.txt`, so the app's dependencies are
-never installed there. The last two runs on `main` (2026-07-22) failed. Until the workflow
-is fixed, a red check on your pull request is expected: paste the output of the keyless
-test command into the pull request body so the reviewer has evidence. Fixing the workflow
-is a welcome contribution.
+`search_jobs_test.py` and `test_embedding.py` are left out of CI: they call RapidAPI and
+OpenAI with real keys and spend quota. Run them locally with `make test` when you touch job
+search or embeddings, and paste the result into the pull request body.
 
 Two more workflows run on every pull request and must pass:
 `secret-scan.yml` (gitleaks over the whole history) and `repo-hygiene.yml`

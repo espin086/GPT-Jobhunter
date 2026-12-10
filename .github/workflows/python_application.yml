@@ -44,10 +44,12 @@ jobs:
       run: |
         isort jobhunter/*.py
 
-    # # Test with pytest
+    # Test with pytest. CI runs the tests that need no API keys (the command in CONTRIBUTING.md).
+    # search_jobs_test.py and test_embedding.py call RapidAPI and OpenAI with real keys and spend
+    # quota; run them locally with `make test`.
     - name: Test with pytest
       run: |
-        export PYTHONPATH=. && cd tests && pytest .
+        export PYTHONPATH=. && pytest tests/ --ignore=tests/search_jobs_test.py --ignore=tests/test_embedding.py
 
 
 

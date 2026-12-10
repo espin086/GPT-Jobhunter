@@ -24,15 +24,14 @@ from jobhunter.AuthHandler import (
 
 
 @pytest.fixture
-def test_db():
+def test_db(monkeypatch):
     """Create a temporary test database."""
     # Create a temporary directory for test database
     temp_dir = tempfile.mkdtemp()
     test_db_path = os.path.join(temp_dir, "test_auth.db")
 
-    # Store original DATABASE path
-    original_db = os.environ.get('TEST_DATABASE', 'all_jobs.db')
-    os.environ['TEST_DATABASE'] = test_db_path
+    # monkeypatch restores TEST_DATABASE after the test, so later tests use config.DATABASE
+    monkeypatch.setenv('TEST_DATABASE', test_db_path)
 
     yield test_db_path
 
@@ -40,7 +39,6 @@ def test_db():
     if os.path.exists(test_db_path):
         os.remove(test_db_path)
     os.rmdir(temp_dir)
-    os.environ['TEST_DATABASE'] = original_db
 
 
 def test_create_auth_tables(test_db):

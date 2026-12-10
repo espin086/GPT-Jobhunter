@@ -67,9 +67,21 @@ def create_db_if_not_there(db_path=None):
                     embeddings TEXT
                     )"""
         )
+        # Same schema as DatabaseService.initialize_database and save_text_to_db
+        c.execute(
+            """CREATE TABLE IF NOT EXISTS resumes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    resume_name TEXT NOT NULL,
+                    resume_text TEXT,
+                    user_id INTEGER NOT NULL,
+                    optimized_html TEXT,
+                    FOREIGN KEY (user_id) REFERENCES users(id),
+                    UNIQUE(user_id, resume_name)
+                    )"""
+        )
         conn.commit()
         logging.info(
-            "Successfully created or ensured the table jobs_new exists."
+            "Successfully created or ensured the tables jobs_new and resumes exist."
         )
     except Exception as e:
         logging.error("Failed to create table: %s", e)
