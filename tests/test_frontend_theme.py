@@ -60,3 +60,10 @@ def test_streamlit_config_matches_tokens():
         ("textColor", "color-text"),
     ]:
         assert f'{key} = "{_token(token)}"' in config
+
+
+def test_component_rules_use_radius_tokens():
+    css = (FRONTEND / "theme.py").read_text().split("COMPONENTS_CSS", 1)[1]
+    values = re.findall(r"border-radius:\s*([^;]+);", css)
+    raw = [v for v in values if not v.startswith("var(--radius")]
+    assert raw == [], f"use --radius or --radius-pill: {raw}"

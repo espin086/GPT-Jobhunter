@@ -41,6 +41,7 @@ TOKENS_CSS = """
 
   /* Shape */
   --radius: 8px;
+  --radius-pill: 999px;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 """
@@ -119,7 +120,7 @@ button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-r
 
 /* Pills: match score and badges */
 .match-score, .job-badge {
-  display: inline-block; border-radius: 999px; font-weight: 600; font-size: var(--text-sm);
+  display: inline-block; border-radius: var(--radius-pill); font-weight: 600; font-size: var(--text-sm);
   padding: var(--space-1) var(--space-3); border: 1px solid transparent;
 }
 .match-high, .badge-salary {
@@ -171,7 +172,7 @@ button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-r
 /* Missing keyword chips */
 .keyword-chip {
   text-align: center; font-weight: 600; font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); border-radius: 999px;
+  padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); border-radius: var(--radius-pill);
   color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
 }
