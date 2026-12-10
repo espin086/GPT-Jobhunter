@@ -8,6 +8,7 @@ FastAPI backend, made as one Job Hunter user, so the backend's per-user scoping
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -17,9 +18,49 @@ DEFAULT_API_URL = "http://localhost:8000"
 # A job search calls JSearch and OpenAI for every title, so it can take minutes.
 DEFAULT_TIMEOUT_SECONDS = 600.0
 
+# The only backend calls this layer may make. Agents must never delete or overwrite
+# data, so nothing here deletes (no DELETE route, no /jobs/pass, which hides a job for
+# every user with no way back) or replaces existing content (no PUT /resumes/{name}).
+# Every request is checked against this list before it is sent, so a new tool that
+# reaches for another route fails instead of quietly widening what agents can do.
+ALLOWED_ROUTES = (
+    ("POST", r"/auth/login"),
+    ("GET", r"/health"),
+    ("GET", r"/stats"),
+    ("POST", r"/jobs/search"),
+    ("GET", r"/jobs"),
+    ("GET", r"/jobs/count"),
+    ("GET", r"/resumes"),
+    ("GET", r"/resumes/[^/]+"),
+    ("POST", r"/resumes/upload"),
+    ("POST", r"/resumes/suggest-job-titles"),
+    ("POST", r"/resumes/optimize"),
+    ("POST", r"/similarity/update"),
+    ("POST", r"/jobs/save"),
+    ("GET", r"/jobs/tracked"),
+    ("PUT", r"/jobs/tracked/\d+/status"),
+    ("POST", r"/onboarding/process"),
+)
+
 
 class JobHunterError(RuntimeError):
     """The backend refused or failed a request. The message is safe to show an agent."""
+
+
+class ForbiddenRouteError(JobHunterError):
+    """A tool tried a backend call outside ALLOWED_ROUTES."""
+
+
+def check_route(method: str, path: str) -> None:
+    method = method.upper()
+    if not any(
+        method == allowed_method and re.fullmatch(pattern, path)
+        for allowed_method, pattern in ALLOWED_ROUTES
+    ):
+        raise ForbiddenRouteError(
+            f"{method} {path} is not allowed: the Job Hunter MCP server never deletes "
+            "or overwrites data. Do that in the web UI."
+        )
 
 
 @dataclass(frozen=True)
@@ -80,6 +121,7 @@ class JobHunterClient:
         params: Optional[dict[str, Any]] = None,
     ) -> Any:
         """Send one request and return the decoded JSON body."""
+        check_route(method, path)
         if params:
             params = {key: value for key, value in params.items() if value is not None}
         try:

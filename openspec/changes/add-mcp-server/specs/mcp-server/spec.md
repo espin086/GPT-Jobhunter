@@ -2,17 +2,36 @@
 
 ### Requirement: MCP tools wrap the backend
 
-The system SHALL provide an MCP server whose every tool makes calls only to existing backend routes and holds no job logic of its own. It SHALL offer `get_stats`, `search_jobs`, `list_jobs`, `count_jobs`, `list_resumes`, `get_resume`, `add_resume`, `suggest_job_titles`, `score_jobs`, `optimize_resume`, `save_job`, `pass_job`, `list_tracked_jobs`, `move_job` and `run_onboarding`, and no tool that deletes a resume, a posting or the database.
+The system SHALL provide an MCP server whose every tool makes calls only to existing backend routes and holds no job logic of its own. It SHALL offer `get_stats`, `search_jobs`, `list_jobs`, `count_jobs`, `list_resumes`, `get_resume`, `add_resume`, `suggest_job_titles`, `score_jobs`, `optimize_resume`, `save_job`, `list_tracked_jobs`, `move_job` and `run_onboarding`, and no tool that deletes a resume, a posting or the database.
 
 #### Scenario: Tools listed
 
 - **WHEN** an MCP client lists the server's tools
-- **THEN** it receives exactly those 15 tools
+- **THEN** it receives exactly those 14 tools
 
 #### Scenario: Cost stated
 
 - **WHEN** an MCP client reads a tool's description
 - **THEN** the description says either that the tool calls JSearch or OpenAI (paid) or that it makes no outside calls
+
+### Requirement: Agents cannot delete or overwrite
+
+The MCP server SHALL send only requests on a fixed allowlist of backend routes and SHALL refuse any other method and path before sending it, including every `DELETE`, `PUT /resumes/{name}`, `POST /jobs/pass` and `POST /initialize`. `add_resume` SHALL refuse a resume name that already exists for the account.
+
+#### Scenario: Delete refused
+
+- **WHEN** any code in the server asks the client for `DELETE /resumes/old.txt`
+- **THEN** the client raises an error saying the server never deletes or overwrites data, and no request reaches the backend
+
+#### Scenario: Existing resume kept
+
+- **WHEN** an agent calls `add_resume` with a name the account already has
+- **THEN** the tool returns an error and the stored resume is unchanged
+
+#### Scenario: Every tool stays on the allowlist
+
+- **WHEN** each tool is called once against a fake backend
+- **THEN** every request it sent matches the allowlist
 
 ### Requirement: One account per server
 

@@ -6,7 +6,7 @@ This is the first slice of #183 (An AI agent has no way to drive GPT Job Hunter 
 
 ## What Changes
 
-- New package `mcp_server/` (`jobhunter-mcp`): an MCP server with 15 tools, each one call to an existing backend route, signed in as one account. Streamable HTTP and stdio.
+- New package `mcp_server/` (`jobhunter-mcp`): an MCP server with 14 tools, each one call to an existing backend route, signed in as one account. Streamable HTTP and stdio. Agents cannot delete or overwrite: the client sends only allowlisted routes, and `add_resume` refuses an existing name.
 - `docker-compose.yml`: a second service `mcp` on `127.0.0.1:8765`; the `jobhunter-db` volume and `DATABASE_PATH` from #199 are kept; `JWT_SECRET_KEY` passed through; every port bound to `127.0.0.1`.
 - Remote filter fix: `is_remote` now matches the values the importer stores ("Remote" / "Not Remote") as well as the legacy "Yes" / "No", in the listing and in the resume optimizer.
 - CI workflow `mcp-server.yml`; docs for Claude Code, Claude Desktop and Codex.
@@ -14,7 +14,7 @@ This is the first slice of #183 (An AI agent has no way to drive GPT Job Hunter 
 ## Impact
 
 - Affected specs: new `mcp-server`; modified `job-matching` (Filters), `platform-operations` (Docker Compose deployment).
-- Affected code: `mcp_server/**`, `jobhunter/config.py`, `jobhunter/backend/services.py`, `docker-compose.yml`, `.env.example`, `.github/workflows/mcp-server.yml`.
+- Affected code: `mcp_server/**`, `jobhunter/backend/services.py`, `docker-compose.yml`, `.env.example`, `.github/workflows/mcp-server.yml`.
 - No change to the app's dependencies. Existing Compose users must copy their database out before rebuilding (runbook 02).
 
 ## Deferred from #183

@@ -23,7 +23,7 @@ flowchart LR
 | Tool | What it does | Calls paid APIs |
 |---|---|---|
 | `get_stats` | Backend health, plus job and resume counts | No |
-| `add_resume` | Saves a resume as plain text, replacing one with the same name | No |
+| `add_resume` | Saves a new resume as plain text; refuses a name that already exists | No |
 | `list_resumes`, `get_resume` | Lists your resumes, reads one | No |
 | `suggest_job_titles` | Job titles that fit a resume | OpenAI |
 | `search_jobs` | Fetches new postings for a list of titles and stores them | JSearch, OpenAI |
@@ -32,8 +32,17 @@ flowchart LR
 | `count_jobs` | How many stored jobs match the filters | No |
 | `optimize_resume` | Missing keywords, suggested edits and ATS tips from your best matches | OpenAI |
 | `save_job`, `list_tracked_jobs`, `move_job` | Your application tracker (apply, hr_screen, round_1, round_2, rejected) | No |
-| `pass_job` | Hides a job for every user of this install | No |
 | `run_onboarding` | Titles, search, scoring and resume analysis in one call | JSearch, OpenAI |
+
+### Agents cannot delete or overwrite
+
+No tool deletes or overwrites anything. The client in
+`jobhunter_mcp/client.py` only sends requests that match `ALLOWED_ROUTES`, and refuses
+everything else before it leaves the process: every `DELETE`, replacing a resume
+(`PUT /resumes/{name}`), hiding a job for every user (`POST /jobs/pass`), and
+`POST /initialize`. `add_resume` checks the name first and will not replace a resume
+that exists. Deleting, renaming and hiding stay in the web UI. A test calls every tool
+and checks each request against the list.
 
 `search_jobs` and `run_onboarding` can take several minutes. See
 [Codex](#codex) for the timeout setting they need there.

@@ -308,7 +308,7 @@ codex mcp add jobhunter --url http://127.0.0.1:8765/mcp
 
 Then ask the agent: "Use jobhunter to list my resumes."
 
-Claude Desktop, running without Docker, the 15 tools and troubleshooting:
+Claude Desktop, running without Docker, the 14 tools and troubleshooting:
 [mcp_server/README.md](mcp_server/README.md). Day-to-day operation:
 [runbook 08](docs/runbooks/08-mcp-server.md).
 

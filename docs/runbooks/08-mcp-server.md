@@ -8,7 +8,7 @@ Time: about 10 minutes the first time.
 
 Setup and the client commands are in [mcp_server/README.md](../../mcp_server/README.md).
 This page covers running it. Written and checked on 2026-12-10 against Docker Compose, the
-Claude Code CLI and the Codex CLI: both clients listed the 15 tools and called
+Claude Code CLI and the Codex CLI: both clients listed the tools and called
 `list_resumes` through `http://127.0.0.1:8765/mcp`.
 
 ## What you get
@@ -68,7 +68,8 @@ codex mcp remove jobhunter
 | Client shows the server as failed | `mcp` is not running, or another process holds 8765 | `docker compose ps mcp`; `lsof -iTCP:8765 -sTCP:LISTEN` |
 | `mcp` stays in "Created" | It waits for `gpt-jobhunter` to report healthy | Fix the app first ([runbook 02](02-deploy-with-docker.md)) |
 | `search_jobs` or `run_onboarding` times out in Codex | Codex's tool timeout is shorter than a search | `tool_timeout_sec = 600` under `[mcp_servers.jobhunter]` in `~/.codex/config.toml` |
-| A job vanished for every account | Someone called `pass_job`; hiding a job is shared by all accounts | Known gap ([c4.md](../architecture/c4.md#known-gaps)) |
+| A tool error says "is not allowed: the Job Hunter MCP server never deletes or overwrites data" | The request was a delete, an overwrite or a hide; the server refuses those by design | Do it in the web UI |
+| `add_resume` says the name already exists | The server never replaces a resume | Pick a new name, or edit the resume in the web UI |
 
 ## Before exposing it beyond your own machine
 

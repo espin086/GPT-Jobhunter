@@ -12,7 +12,7 @@ from typing import Any, Literal, Optional
 
 from mcp.server.fastmcp import FastMCP
 
-from jobhunter_mcp.client import JobHunterClient, Settings
+from jobhunter_mcp.client import JobHunterClient, JobHunterError, Settings
 
 INSTRUCTIONS = """\
 GPT Job Hunter keeps a job database and scores each job against a resume (0 to 1).
@@ -20,6 +20,9 @@ Typical flow: add_resume -> suggest_job_titles -> search_jobs -> score_jobs ->
 list_jobs (sorted by score) -> save_job -> move_job as the application progresses.
 Each tool says whether it calls JSearch or OpenAI (paid); the others only read or write
 the local database. Run search_jobs only when the user wants fresh jobs.
+This server never deletes or overwrites anything: no tool removes a resume, a job or a
+tracked job, and add_resume refuses a name that already exists. Point the user to the
+web UI for those.
 """
 
 # Fields an agent needs to judge a job without reading the full posting.
@@ -205,12 +208,23 @@ def build_server(
 
     @mcp.tool()
     def add_resume(resume_name: str, content: str) -> dict[str, Any]:
-        """Save a resume as plain text, replacing it if the name already exists. No outside calls."""
+        """Save a new resume as plain text under a name not already used. No outside calls.
+
+        Never replaces an existing resume: pick a new name (for example "resume-v2")
+        to keep both versions.
+        """
         existing = api.request("GET", "/resumes").get("resumes", [])
-        body = {"filename": resume_name, "content": content}
         if resume_name in existing:
-            return api.request("PUT", f"/resumes/{resume_name}", json=body)
-        return api.request("POST", "/resumes/upload", json=body)
+            # The backend's upload overwrites on a name clash, so refuse before calling it.
+            raise JobHunterError(
+                f"A resume named {resume_name!r} already exists and this server never "
+                "overwrites one. Save it under a new name, or edit it in the web UI."
+            )
+        return api.request(
+            "POST",
+            "/resumes/upload",
+            json={"filename": resume_name, "content": content},
+        )
 
     @mcp.tool()
     def suggest_job_titles(resume_name: str) -> dict[str, Any]:
@@ -253,11 +267,6 @@ def build_server(
     def save_job(job_id: int) -> dict[str, Any]:
         """Add a job (the id from list_jobs) to your application tracker with status 'apply'. No outside calls."""
         return api.request("POST", "/jobs/save", json={"job_id": job_id})
-
-    @mcp.tool()
-    def pass_job(job_id: int) -> dict[str, Any]:
-        """Hide a job you are not interested in. It is hidden for every user of this install. No outside calls."""
-        return api.request("POST", "/jobs/pass", json={"job_id": job_id})
 
     @mcp.tool()
     def list_tracked_jobs() -> dict[str, Any]:

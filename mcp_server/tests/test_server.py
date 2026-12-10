@@ -11,7 +11,13 @@ import httpx
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
-from jobhunter_mcp.client import JobHunterClient, JobHunterError, Settings
+from jobhunter_mcp.client import (
+    ForbiddenRouteError,
+    JobHunterClient,
+    JobHunterError,
+    Settings,
+    check_route,
+)
 from jobhunter_mcp.server import build_server
 
 SETTINGS = Settings(api_url="http://backend", username="jj", password="pw", timeout=5)
@@ -115,7 +121,6 @@ def test_lists_the_job_hunter_tools():
         "score_jobs",
         "optimize_resume",
         "save_job",
-        "pass_job",
         "list_tracked_jobs",
         "move_job",
         "run_onboarding",
@@ -211,21 +216,92 @@ def test_expired_token_logs_in_again_once():
     ]
 
 
-def test_add_resume_uploads_a_new_name_and_updates_an_existing_one():
+def test_add_resume_uploads_a_new_name():
     backend = FakeBackend(resumes=["old.txt"])
-    server = make(backend)
-    call(server, "add_resume", {"resume_name": "new.txt", "content": "Python"})
-    call(server, "add_resume", {"resume_name": "old.txt", "content": "Go"})
+    is_error, _ = call(
+        make(backend), "add_resume", {"resume_name": "new.txt", "content": "Python"}
+    )
 
+    assert not is_error
+    assert backend.calls[-1] == (
+        "POST",
+        "/resumes/upload",
+        {},
+        {"filename": "new.txt", "content": "Python"},
+    )
+
+
+def test_add_resume_never_overwrites_an_existing_resume():
+    backend = FakeBackend(resumes=["old.txt"])
+    is_error, text = call(
+        make(backend), "add_resume", {"resume_name": "old.txt", "content": "Go"}
+    )
+
+    assert is_error and "never overwrites" in text
     writes = [
-        (m, p, b)
-        for m, p, _, b in backend.calls
-        if m in ("POST", "PUT") and p != "/auth/login"
+        (m, p) for m, p, _, _ in backend.calls if m != "GET" and p != "/auth/login"
     ]
-    assert writes == [
-        ("POST", "/resumes/upload", {"filename": "new.txt", "content": "Python"}),
-        ("PUT", "/resumes/old.txt", {"filename": "old.txt", "content": "Go"}),
-    ]
+    assert writes == []
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("DELETE", "/resumes/old.txt"),
+        ("DELETE", "/jobs/tracked/7"),
+        ("PUT", "/resumes/old.txt"),
+        ("POST", "/jobs/pass"),
+        ("POST", "/initialize"),
+        ("POST", "/auth/register"),
+    ],
+)
+def test_client_refuses_deletes_and_overwrites_before_sending(method, path):
+    backend = FakeBackend()
+    http = httpx.Client(
+        base_url="http://backend", transport=httpx.MockTransport(backend)
+    )
+    client = JobHunterClient(SETTINGS, http=http)
+
+    with pytest.raises(ForbiddenRouteError, match="never deletes or overwrites"):
+        client.request(method, path)
+    assert backend.calls == []
+
+
+def test_no_tool_can_reach_a_route_outside_the_allowlist():
+    """Call every tool; every request that reaches the backend must be allowed."""
+    backend = FakeBackend(resumes=["resume.txt"])
+    server = make(backend)
+    arguments = {
+        "get_stats": {},
+        "search_jobs": {"job_titles": ["ML Engineer"]},
+        "list_jobs": {},
+        "count_jobs": {},
+        "list_resumes": {},
+        "get_resume": {"resume_name": "resume.txt"},
+        "add_resume": {"resume_name": "new.txt", "content": "x"},
+        "suggest_job_titles": {"resume_name": "resume.txt"},
+        "score_jobs": {"resume_name": "resume.txt"},
+        "optimize_resume": {"resume_name": "resume.txt"},
+        "save_job": {"job_id": 7},
+        "list_tracked_jobs": {},
+        "move_job": {"job_id": 7, "status": "rejected"},
+        "run_onboarding": {"resume_name": "resume.txt"},
+    }
+
+    async def tool_names():
+        async with create_connected_server_and_client_session(
+            server._mcp_server
+        ) as session:
+            return {tool.name for tool in (await session.list_tools()).tools}
+
+    assert anyio.run(tool_names) == set(arguments)
+    for tool, args in arguments.items():
+        is_error, text = call(server, tool, args)
+        assert not is_error, (tool, text)
+
+    assert {m for m, _, _, _ in backend.calls} <= {"GET", "POST", "PUT"}
+    for method, path, _, _ in backend.calls:
+        check_route(method, path)  # raises if a tool went outside the allowlist
 
 
 def test_move_job_rejects_an_unknown_status():

@@ -47,7 +47,11 @@ cannot be installed into the app's environment without upgrading FastAPI.
   login. Fine for a tool built for one person on one machine.
 - **The MCP endpoint has no authentication of its own;** whoever reaches port 8765 acts as
   the configured account. It is bound to `127.0.0.1`.
-- **A new backend feature needs a tool added by hand** in `mcp_server/jobhunter_mcp/server.py`.
+- **Agents cannot delete or overwrite.** The client sends only routes on its allowlist
+  (`ALLOWED_ROUTES` in `client.py`) and refuses every `DELETE`, `PUT /resumes/{name}`,
+  `POST /jobs/pass` and `POST /initialize` before they leave the process. Hiding a job is
+  left out because it hides it for every account with no undo. Those actions stay in the web UI.
+- **A new backend feature needs a tool added by hand** in `mcp_server/jobhunter_mcp/server.py`, and its route on the allowlist.
 - **Builds on the Compose volume from [ADR 0007](0007-jsearch-search-v2-and-a-database-volume.md).** The `mcp`
   service adds no storage of its own; `make prod` still has no volume.
 
