@@ -391,3 +391,53 @@ def test_settings_come_from_the_environment(monkeypatch):
         "secret",
         600.0,
     )
+
+
+@pytest.mark.parametrize(
+    ("headers", "refused"),
+    [
+        ({"Host": "evil.example:8765"}, True),
+        ({"Host": "127.0.0.1:8765", "Origin": "http://evil.example"}, True),
+        ({"Host": "127.0.0.1:8765"}, False),
+    ],
+)
+def test_http_transport_accepts_only_loopback_host_and_origin(headers, refused):
+    from starlette.testclient import TestClient
+
+    from jobhunter_mcp.server import LOOPBACK_ONLY
+
+    server = build_server(
+        client=JobHunterClient(SETTINGS),
+        host="0.0.0.0",
+        transport_security=LOOPBACK_ONLY,
+    )
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "t", "version": "0"},
+        },
+    }
+    with TestClient(
+        server.streamable_http_app(), base_url="http://127.0.0.1:8765"
+    ) as http:
+        response = http.post(
+            "/mcp",
+            json=body,
+            headers={"Accept": "application/json, text/event-stream", **headers},
+        )
+    assert (response.status_code in (403, 421)) is refused, response.status_code
+
+
+def test_list_jobs_does_not_offer_a_resume_filter_the_backend_ignores():
+    import asyncio
+
+    async def schema():
+        server = build_server(client=JobHunterClient(SETTINGS))
+        tools = await server.list_tools()
+        return next(t for t in tools if t.name == "list_jobs").inputSchema
+
+    assert "resume_name" not in asyncio.run(schema())["properties"]

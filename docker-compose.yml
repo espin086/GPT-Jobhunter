@@ -17,7 +17,6 @@ services:
       - BACKEND_URL=http://localhost:8000
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - RAPID_API_KEY=${RAPID_API_KEY:-}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
       # The database (jobs, resumes, accounts, tracked jobs) lives on the named volume,
       # so it survives docker compose down, rebuilds and image upgrades.
       - DATABASE_PATH=/app/dbdata/all_jobs.db

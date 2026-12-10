@@ -10,7 +10,7 @@
 ## 2. Deployment
 
 - [x] 2.1 A test that `DATABASE_PATH` (added in #199) moves the database
-- [x] 2.2 `docker-compose.yml`: volume, `mcp` service, `JWT_SECRET_KEY`, ports on `127.0.0.1`
+- [x] 2.2 `docker-compose.yml`: `mcp` service and ports on `127.0.0.1`, on top of the volume and `env_file` from #199
 - [x] 2.3 Check: data survives `down` and `up --force-recreate`; an old Compose database migrates by the runbook steps
 
 ## 3. Remote filter

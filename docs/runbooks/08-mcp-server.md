@@ -69,6 +69,8 @@ codex mcp remove jobhunter
 | `mcp` stays in "Created" | It waits for `gpt-jobhunter` to report healthy | Fix the app first ([runbook 02](02-deploy-with-docker.md)) |
 | `search_jobs` or `run_onboarding` times out in Codex | Codex's tool timeout is shorter than a search | `tool_timeout_sec = 600` under `[mcp_servers.jobhunter]` in `~/.codex/config.toml` |
 | A tool error says "is not allowed: the Job Hunter MCP server never deletes or overwrites data" | The request was a delete, an overwrite or a hide; the server refuses those by design | Do it in the web UI |
+| HTTP 421 "Invalid Host header" | The client used a host name other than `localhost`, `127.0.0.1` or `[::1]` | Use `http://127.0.0.1:8765/mcp` |
+| `list_jobs` ranks for a different resume | Scores are one per job, shared, from the latest `score_jobs` run | Run `score_jobs` for the resume you want, then list |
 | `add_resume` says the name already exists | The server never replaces a resume | Pick a new name, or edit the resume in the web UI |
 
 ## Before exposing it beyond your own machine

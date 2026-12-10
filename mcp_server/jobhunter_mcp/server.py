@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from typing import Any, Literal, Optional
 
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.server.fastmcp import FastMCP
 
 from jobhunter_mcp.client import JobHunterClient, JobHunterError, Settings
@@ -80,6 +81,13 @@ def _summarize_tracked(job: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
+LOOPBACK_ONLY = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"],
+    allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+)
+
+
 def build_server(
     client: Optional[JobHunterClient] = None, **fastmcp_settings: Any
 ) -> FastMCP:
@@ -124,7 +132,6 @@ def build_server(
 
     @mcp.tool()
     def list_jobs(
-        resume_name: Optional[str] = None,
         min_similarity: float = 0.0,
         title: Optional[str] = None,
         company: Optional[str] = None,
@@ -137,8 +144,10 @@ def build_server(
         offset: int = 0,
         include_description: bool = False,
     ) -> dict[str, Any]:
-        """List stored jobs, best resume match first, with optional filters. No outside calls.
+        """List stored jobs, best match first, with optional filters. No outside calls.
 
+        The ranking is the score from the latest score_jobs run. Each job holds one score,
+        shared by every account, so score the resume you care about right before listing.
         min_similarity is 0 to 1. limit is capped at 50; page with offset. Set
         include_description to read the first 1,500 characters of each posting.
         """
@@ -147,7 +156,6 @@ def build_server(
             "/jobs",
             auth=False,
             params=job_filters(
-                resume_name=resume_name,
                 min_similarity=min_similarity,
                 title=title,
                 company=company,
@@ -322,7 +330,11 @@ def main(argv: Optional[list[str]] = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    server = build_server(host=args.host, port=args.port)
+    # Accept only loopback Host and Origin headers, even when bound to 0.0.0.0 in Docker,
+    # so a web page cannot reach the server through DNS rebinding.
+    server = build_server(
+        host=args.host, port=args.port, transport_security=LOOPBACK_ONLY
+    )
     server.run(transport=args.transport)
 
 

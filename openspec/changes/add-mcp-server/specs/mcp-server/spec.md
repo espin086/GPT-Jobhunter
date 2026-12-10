@@ -33,6 +33,15 @@ The MCP server SHALL send only requests on a fixed allowlist of backend routes a
 - **WHEN** each tool is called once against a fake backend
 - **THEN** every request it sent matches the allowlist
 
+### Requirement: HTTP only from loopback names
+
+Over streamable HTTP the MCP server SHALL reject a request whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (any port), or whose `Origin` header is set to anything else, including when it listens on `0.0.0.0` in a container.
+
+#### Scenario: Foreign host
+
+- **WHEN** a request arrives with `Host: evil.example:8765`
+- **THEN** it is refused before any tool runs
+
 ### Requirement: One account per server
 
 The MCP server SHALL sign in to the backend with `JOBHUNTER_USERNAME` and `JOBHUNTER_PASSWORD`, send the token on every account-scoped call, and sign in once more when the backend answers 401.
@@ -49,7 +58,7 @@ The MCP server SHALL sign in to the backend with `JOBHUNTER_USERNAME` and `JOBHU
 
 ### Requirement: Results sized for an agent
 
-`list_jobs` SHALL return at most 50 postings per call, each as a summary without the description unless `include_description` is set, in which case the description is cut to 1,500 characters.
+`list_jobs` SHALL rank by the stored score from the latest `score_jobs` run, SHALL NOT offer a per-resume filter the backend ignores, and SHALL return at most 50 postings per call, each as a summary without the description unless `include_description` is set, in which case the description is cut to 1,500 characters.
 
 #### Scenario: Oversized page
 

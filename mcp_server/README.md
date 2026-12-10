@@ -28,7 +28,7 @@ flowchart LR
 | `suggest_job_titles` | Job titles that fit a resume | OpenAI |
 | `search_jobs` | Fetches new postings for a list of titles and stores them | JSearch, OpenAI |
 | `score_jobs` | Scores every stored job against a resume (0 to 1) | OpenAI |
-| `list_jobs` | Stored jobs, best match first, with filters; at most 50 per page, descriptions on request | No |
+| `list_jobs` | Stored jobs, ranked by the latest `score_jobs` run, with filters; at most 50 per page, descriptions on request | No |
 | `count_jobs` | How many stored jobs match the filters | No |
 | `optimize_resume` | Missing keywords, suggested edits and ATS tips from your best matches | OpenAI |
 | `save_job`, `list_tracked_jobs`, `move_job` | Your application tracker (apply, hr_screen, round_1, round_2, rejected) | No |
@@ -41,8 +41,14 @@ No tool deletes or overwrites anything. The client in
 everything else before it leaves the process: every `DELETE`, replacing a resume
 (`PUT /resumes/{name}`), hiding a job for every user (`POST /jobs/pass`), and
 `POST /initialize`. `add_resume` checks the name first and will not replace a resume
-that exists. Deleting, renaming and hiding stay in the web UI. A test calls every tool
+that exists. Deleting, renaming and hiding stay in the web UI. `score_jobs` does replace
+the stored match scores, which are computed, not entered by you: each job keeps one score,
+shared by every account, from the latest run. A test calls every tool
 and checks each request against the list.
+
+Over HTTP the server also accepts only `localhost`, `127.0.0.1` and `[::1]` in the `Host`
+and `Origin` headers, so a web page cannot reach it through DNS rebinding. Connect with one
+of those names; any other answers 421.
 
 `search_jobs` and `run_onboarding` can take several minutes. See
 [Codex](#codex) for the timeout setting they need there.

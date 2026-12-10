@@ -76,3 +76,15 @@ to the backend operations). Also deferred: `get_job` (no single-posting route), 
 (#182, A new install has no init command to set itself up and no doctor command to say what
 is wrong), `rewrite_resume`, and a JSearch request count from `search_jobs` (the backend does
 not report one). They stay open on #183.
+
+A second Codex review on 2026-12-10, after the rebase onto #199 and the no-delete change,
+led to these fixes: HTTP requests must carry a loopback `Host` and `Origin` (DNS-rebinding
+protection, which the SDK turns off on `0.0.0.0`); `list_jobs` lost its `resume_name`
+argument, which the backend ignored; Compose no longer sends an empty `JWT_SECRET_KEY` that
+overrode `env_file`; the database settings follow #199 (`DATABASE_PATH`, `jobhunter-db`).
+
+Not taken here: a create-only resume route that returns 409. `add_resume` checks the name
+and then uploads, so two clients racing on the same new name could still replace one; that
+needs a backend change. Caller authentication on port 8765 stays a known gap: it is bound to
+`127.0.0.1` and now rejects foreign `Host` and `Origin`. Rejecting a missing or placeholder
+`JWT_SECRET_KEY` at startup is backend work that predates this change.
