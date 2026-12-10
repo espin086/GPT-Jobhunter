@@ -78,6 +78,10 @@ class FakeBackend:
                 "resume_similarity": 0.83,
             }
             return httpx.Response(200, json={"apply": [tracked], "rejected": []})
+        if path == "/jobs/save" and body and body.get("job_id") == 404:
+            return httpx.Response(
+                200, json={"success": False, "message": "Job 404 not found"}
+            )
         if path == "/resumes/missing":
             return httpx.Response(404, json={"detail": "Resume 'missing' not found"})
         return httpx.Response(200, json={"success": True, "path": path})
@@ -399,6 +403,7 @@ def test_settings_come_from_the_environment(monkeypatch):
         ({"Host": "evil.example:8765"}, True),
         ({"Host": "127.0.0.1:8765", "Origin": "http://evil.example"}, True),
         ({"Host": "127.0.0.1:8765"}, False),
+        ({"Host": "localhost"}, False),
     ],
 )
 def test_http_transport_accepts_only_loopback_host_and_origin(headers, refused):
@@ -441,3 +446,16 @@ def test_list_jobs_does_not_offer_a_resume_filter_the_backend_ignores():
         return next(t for t in tools if t.name == "list_jobs").inputSchema
 
     assert "resume_name" not in asyncio.run(schema())["properties"]
+
+
+def test_get_resume_encodes_the_name_in_the_path():
+    backend = FakeBackend()
+    call(make(backend), "get_resume", {"resume_name": "C# Resume.txt"})
+    raw = [c for c in backend.calls if c[1].startswith("/resumes/")]
+    assert raw and raw[-1][1] == "/resumes/C# Resume.txt"
+
+
+def test_a_tracker_call_the_backend_did_not_apply_is_an_error():
+    is_error, text = call(make(FakeBackend()), "save_job", {"job_id": 404})
+    assert is_error
+    assert "Job 404 not found" in text

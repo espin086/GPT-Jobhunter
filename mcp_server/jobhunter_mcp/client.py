@@ -138,7 +138,14 @@ class JobHunterClient:
             raise JobHunterError(
                 f"{method} {path} failed ({response.status_code}): {_detail(response)}"
             )
-        return response.json()
+        body = response.json()
+        # Some routes answer 200 with {"success": false, "message": ...} when nothing
+        # changed (an unknown job, a job not on your tracker). Report that as a failure.
+        if isinstance(body, dict) and body.get("success") is False:
+            raise JobHunterError(
+                f"{method} {path} did not succeed: {body.get('message') or body}"
+            )
+        return body
 
     def _send(self, method, path, auth, json, params) -> httpx.Response:
         headers = {}

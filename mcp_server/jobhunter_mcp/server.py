@@ -8,6 +8,7 @@ Hunter backend. Every tool is a thin wrapper over one backend endpoint.
 from __future__ import annotations
 
 import argparse
+from urllib.parse import quote
 from typing import Any, Literal, Optional
 
 from mcp.server.transport_security import TransportSecuritySettings
@@ -83,8 +84,22 @@ def _summarize_tracked(job: dict[str, Any]) -> dict[str, Any]:
 
 LOOPBACK_ONLY = TransportSecuritySettings(
     enable_dns_rebinding_protection=True,
-    allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"],
-    allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+    allowed_hosts=[
+        "127.0.0.1",
+        "localhost",
+        "[::1]",
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+    ],
+    allowed_origins=[
+        "http://127.0.0.1",
+        "http://localhost",
+        "http://[::1]",
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "http://[::1]:*",
+    ],
 )
 
 
@@ -146,8 +161,9 @@ def build_server(
     ) -> dict[str, Any]:
         """List stored jobs, best match first, with optional filters. No outside calls.
 
-        The ranking is the score from the latest score_jobs run. Each job holds one score,
-        shared by every account, so score the resume you care about right before listing.
+        The ranking is each job's current stored score: one score per job, shared by every
+        account, rewritten by score_jobs and run_onboarding. Score the resume you care about
+        right before listing.
         min_similarity is 0 to 1. limit is capped at 50; page with offset. Set
         include_description to read the first 1,500 characters of each posting.
         """
@@ -212,7 +228,7 @@ def build_server(
     @mcp.tool()
     def get_resume(resume_name: str) -> dict[str, Any]:
         """Read the text of one saved resume. No outside calls."""
-        return api.request("GET", f"/resumes/{resume_name}")
+        return api.request("GET", f"/resumes/{quote(resume_name, safe='')}")
 
     @mcp.tool()
     def add_resume(resume_name: str, content: str) -> dict[str, Any]:

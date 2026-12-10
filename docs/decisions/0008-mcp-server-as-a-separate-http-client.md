@@ -88,3 +88,13 @@ and then uploads, so two clients racing on the same new name could still replace
 needs a backend change. Caller authentication on port 8765 stays a known gap: it is bound to
 `127.0.0.1` and now rejects foreign `Host` and `Origin`. Rejecting a missing or placeholder
 `JWT_SECRET_KEY` at startup is backend work that predates this change.
+
+A Codex review of the whole branch diff the same day led to more fixes: resume names are
+URL-encoded in the path (`C# Resume.txt` used to read `/resumes/C`); a backend answer of
+`success: false` (an unknown job, a job not on your tracker) is now a tool error, not a
+success; bare `localhost` without a port passes the `Host` check; the SDK floor is
+`mcp>=1.30`, the version tested. Not taken: rejecting unknown tool arguments (the SDK drops
+them and every tool is one fixed call), a trust check on posting text before an agent acts
+on it (the agent client's job), and moving the account password out of the environment
+(normal for a local Compose service; the docs keep it in the git-ignored `.env`).
+

@@ -13,3 +13,15 @@ The system SHALL provide a Docker Compose deployment that keeps the database on 
 
 - **WHEN** `DATABASE_PATH` is set
 - **THEN** the backend reads and writes the database at that path
+
+## MODIFIED Requirements
+
+### Requirement: One SQLite file at a fixed path
+
+The system SHALL keep all durable data in one SQLite file, `all_jobs.db`. By default it lives inside the
+`jobhunter` package directory; when `DATABASE_PATH` is set, the backend uses that path instead.
+
+#### Scenario: File removed
+
+- **WHEN** the file is deleted and the backend restarts
+- **THEN** the system starts empty, with no accounts, resumes or postings

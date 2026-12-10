@@ -58,7 +58,7 @@ The MCP server SHALL sign in to the backend with `JOBHUNTER_USERNAME` and `JOBHU
 
 ### Requirement: Results sized for an agent
 
-`list_jobs` SHALL rank by the stored score from the latest `score_jobs` run, SHALL NOT offer a per-resume filter the backend ignores, and SHALL return at most 50 postings per call, each as a summary without the description unless `include_description` is set, in which case the description is cut to 1,500 characters.
+`list_jobs` SHALL rank by each job's current shared score (rewritten by `score_jobs` and `run_onboarding`), SHALL NOT offer a per-resume filter the backend ignores, and SHALL return at most 50 postings per call, each as a summary without the description unless `include_description` is set, in which case the description is cut to 1,500 characters.
 
 #### Scenario: Oversized page
 
