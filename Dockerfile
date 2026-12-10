@@ -48,6 +48,8 @@ RUN echo "# GPT-Jobhunter" > /app/README.md \
 # Copy the actual application code - these files should exist
 COPY jobhunter/ /app/jobhunter/
 COPY tests/ /app/tests/
+# Streamlit reads its widget theme from .streamlit/config.toml in the working directory
+COPY .streamlit/config.toml /app/.streamlit/config.toml
 
 # Initialize necessary dependencies and databases
 RUN python -m nltk.downloader stopwords punkt -d /usr/share/nltk_data
