@@ -15,10 +15,10 @@ services:
       # Add your API keys here
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - RAPID_API_KEY=${RAPID_API_KEY:-}
+      - DATABASE_PATH=/app/dbdata/all_jobs.db
     volumes:
-      # Persist database and uploaded files
-      - ./data:/app/data
-      - ./all_jobs.db:/app/all_jobs.db
+      # Persist the database across rebuilds (users, resumes, jobs)
+      - jobhunter-db:/app/dbdata
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -53,3 +53,5 @@ services:
   #     - ./jobhunter/frontend:/app/jobhunter/frontend
   #   depends_on:
   #     - backend
+volumes:
+  jobhunter-db:

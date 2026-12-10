@@ -1,6 +1,6 @@
 # 0004. JSearch on RapidAPI as the only job source, loaded through file-staged ETL
 
-**Status:** accepted · **In the code since:** 2023-09-06 · **Recorded:** 2026-11-27
+**Status:** accepted; the endpoint is superseded by [0007](0007-jsearch-search-v2-and-a-database-volume.md) · **In the code since:** 2023-09-06 · **Recorded:** 2026-11-27
 
 ## Context
 

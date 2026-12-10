@@ -32,3 +32,15 @@ def test_search_jobs_still_accepts_a_plain_list():
     with patch.object(extract.requests, "get", return_value=_response(payload)):
         jobs = extract.search_jobs("data scientist", delay=0)
     assert jobs == [{"job_title": "A"}]
+
+
+def test_database_path_env_overrides_default(monkeypatch):
+    import importlib
+
+    monkeypatch.setenv("DATABASE_PATH", "/app/dbdata/all_jobs.db")
+    try:
+        assert importlib.reload(config).DATABASE == "/app/dbdata/all_jobs.db"
+    finally:
+        monkeypatch.delenv("DATABASE_PATH")
+        importlib.reload(config)
+    assert config.DATABASE.endswith("jobhunter/all_jobs.db")
