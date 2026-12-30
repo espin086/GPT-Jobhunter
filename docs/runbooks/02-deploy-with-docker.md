@@ -189,3 +189,17 @@ visibility (#205). Dispatch sends only app_digest and mcp_digest. Check for
 the resulting infrastructure PR and approve the saved plan separately.
 To roll back, request the previous verified pair in the infrastructure repo.
 Do not start a second writer against the same database.
+
+### GitHub release v.0.7.0
+
+The push to main that adds `releases/v.0.7.0.md` requests this release once.
+After publishing both image indexes, the image workflow waits for the backend,
+MCP, hygiene and secret checks for the same commit. It publishes a GitHub
+release targeting that commit with the two immutable image references.
+Changes to existing notes and ordinary pushes do not trigger another release.
+
+If a check fails, resolve it before publication. For a transient failure,
+rerun the failed check, then rerun the failed jobs in the original image
+workflow. Never move an existing tag. Verify the tag and both image digests
+against the workflow summary. This step neither publishes to PyPI nor requests
+an AWS rollout. Run `bash scripts/test-github-release.sh` to test the gate offline.
