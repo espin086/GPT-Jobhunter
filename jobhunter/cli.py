@@ -42,13 +42,17 @@ def run_search(job_titles):
         step()
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Run job search")
     parser.add_argument(
         "job_titles", type=str, help="Job titles to search for (comma-separated)"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     job_titles = [title.strip() for title in args.job_titles.split(",")]
     run_search(job_titles)
     file_handler.delete_local()
+
+
+if __name__ == "__main__":
+    main()
