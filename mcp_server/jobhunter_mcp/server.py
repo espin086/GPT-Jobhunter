@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import uvicorn
 from jobhunter_mcp.client import JobHunterClient, JobHunterError, Settings
+from jobhunter_mcp.oauth import oauth_settings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import Response
@@ -342,9 +343,10 @@ def http_app():
     hosts = entries("MCP_ALLOWED_HOSTS")
     origins = entries("MCP_ALLOWED_ORIGINS")
     token = os.getenv("MCP_AUTH_TOKEN", "").strip()
-    if (hosts or origins) and not token:
+    oauth = oauth_settings(hosts, token)
+    if (hosts or origins) and not (token or oauth):
         raise RuntimeError(
-            "Set MCP_AUTH_TOKEN before extending MCP_ALLOWED_HOSTS or MCP_ALLOWED_ORIGINS"
+            "Set MCP_AUTH_TOKEN or configure OAuth before extending MCP_ALLOWED_HOSTS or MCP_ALLOWED_ORIGINS"
         )
     if any("*" in v for v in hosts + origins):
         raise RuntimeError("Use explicit MCP hosts and origins")
@@ -353,15 +355,18 @@ def http_app():
         allowed_hosts=[*LOOPBACK_ONLY.allowed_hosts, *hosts],
         allowed_origins=[*LOOPBACK_ONLY.allowed_origins, *origins],
     )
-    app = build_server(transport_security=security).streamable_http_app()
-    if not token:
+    app = build_server(transport_security=security, **oauth).streamable_http_app()
+    if not (token or oauth):
         return app
     expected = b"Bearer " + token.encode()
 
     async def authenticated(scope, receive, send):
         if scope["type"] == "http":
             headers = [v for k, v in scope["headers"] if k.lower() == b"authorization"]
-            if len(headers) != 1 or not secrets.compare_digest(headers[0], expected):
+            if oauth and len(headers) > 1:
+                await Response(status_code=400)(scope, receive, send)
+                return
+            if token and (len(headers) != 1 or not secrets.compare_digest(headers[0], expected)):
                 await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(
                     scope, receive, send
                 )
