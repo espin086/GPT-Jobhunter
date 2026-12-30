@@ -29,8 +29,8 @@ RUN poetry config virtualenvs.create false \
     && poetry install --no-interaction --without dev --no-root \
     && rm -rf ~/.cache
 
-# Install pytest separately for container testing and other required packages
-RUN pip install pytest==7.4.4 pdfplumber
+# PDF support for resume uploads
+RUN pip install pdfplumber
 
 # Create necessary directories with correct permissions
 RUN mkdir -p /app/jobhunter/templates \
@@ -47,15 +47,11 @@ RUN echo "# GPT-Jobhunter" > /app/README.md \
 
 # Copy the actual application code - these files should exist
 COPY jobhunter/ /app/jobhunter/
-COPY tests/ /app/tests/
 # Streamlit reads its widget theme from .streamlit/config.toml in the working directory
 COPY .streamlit/config.toml /app/.streamlit/config.toml
 
 # Initialize necessary dependencies and databases
 RUN python -m nltk.downloader stopwords punkt -d /usr/share/nltk_data
-
-# Perform database initialization tests
-RUN python -m pytest /app/tests/test_database.py || echo "Database tests will be run later with correct environment"
 
 # Create supervisor configuration for running both services
 RUN mkdir -p /etc/supervisor/conf.d

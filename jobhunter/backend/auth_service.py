@@ -7,25 +7,42 @@ This module provides:
 - Password hashing wrappers
 """
 
-import os
 import logging
+import os
 from datetime import datetime, timedelta
-from typing import Optional, Dict
+from typing import Dict, Optional
+
+from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from dotenv import load_dotenv
-
-from jobhunter.AuthHandler import get_user_by_id, verify_password as verify_password_hash, _prepare_password_for_bcrypt
 from passlib.context import CryptContext
+
+from jobhunter.AuthHandler import (
+    _prepare_password_for_bcrypt,
+    get_user_by_id,
+)
+from jobhunter.AuthHandler import verify_password as verify_password_hash
 
 # Load environment variables
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+
 # JWT Configuration
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "fallback-secret-key-change-in-production")
+def signing_key() -> str:
+    key = os.getenv("JWT_SECRET_KEY", "").strip()
+    if len(key) < 32 or key in {
+        "fallback-secret-key-change-in-production",
+        "your-jwt-secret-key-here",
+    }:
+        raise RuntimeError(
+            "Set JWT_SECRET_KEY to a fresh secret generated with openssl rand -hex 32"
+        )
+    return key
+
+
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 hours
 
@@ -56,7 +73,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 
     to_encode.update({"exp": expire})
 
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, signing_key(), algorithm=ALGORITHM)
     logger.info(f"Created access token for user_id: {data.get('sub')}")
 
     return encoded_jwt
@@ -73,11 +90,8 @@ def verify_token(token: str) -> Optional[int]:
         user_id if token is valid, None otherwise
     """
     try:
-        logger.info(f"Verifying token: {token[:20]}...{token[-20:]}")
-        logger.info(f"Using SECRET_KEY: {SECRET_KEY[:10]}... and ALGORITHM: {ALGORITHM}")
 
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        logger.info(f"Token decoded successfully, payload: {payload}")
+        payload = jwt.decode(token, signing_key(), algorithms=[ALGORITHM])
 
         user_id: int = payload.get("sub")
 
@@ -162,12 +176,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> Dict:
         raise credentials_exception
 
     # Check if user is active
-    if not user.get('is_active'):
+    if not user.get("is_active"):
         logger.warning(f"Inactive user attempted to authenticate: {user_id}")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Inactive user account"
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
 
     logger.info(f"Authenticated user: {user.get('username')} (ID: {user_id})")
     return user
@@ -189,9 +200,6 @@ async def get_current_active_user(current_user: Dict = Depends(get_current_user)
     Raises:
         HTTPException: If user is not active
     """
-    if not current_user.get('is_active'):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Inactive user"
-        )
+    if not current_user.get("is_active"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
     return current_user

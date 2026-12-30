@@ -229,3 +229,15 @@ mcp_server/.venv/bin/python -m pytest mcp_server/tests -q
 The tests run each tool through a real MCP client session against a fake backend, so they
 need no API keys and no running app. A new tool wraps one backend endpoint; put job logic in
 the backend, not here.
+
+## HTTP client authentication
+
+Keep Compose on loopback. A reverse proxy needs TLS, an exact MCP_ALLOWED_HOSTS
+entry (including port if sent), and MCP_ALLOWED_ORIGINS for permitted browser
+origins. Separate entries with commas. Preserve Host and Authorization. Set
+MCP_AUTH_TOKEN with a separate `openssl rand -hex 32` value and configure the
+client to send it as a Bearer token on every request. Missing or incorrect
+tokens return 401. Unexpected hosts return 421. Adding hosts or origins without
+a token prevents startup. A shared token grants access as the configured owner.
+Rotate by updating both client and service and restarting. Stdio is unchanged.
+Keep public ingress closed pending OAuth client registration decisions in #203.

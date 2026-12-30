@@ -91,7 +91,7 @@ docker exec gpt-jobhunter tail -n 100 /var/log/supervisor/backend.err.log
 docker exec gpt-jobhunter tail -n 100 /var/log/supervisor/frontend.out.log
 ```
 
-The backend log contains token fragments and password reset tokens
+Local development logs can contain password reset tokens
 ([runbook 03](03-api-keys-and-secrets.md)). Do not share it unedited.
 
 ## Change a secret
@@ -156,7 +156,7 @@ The defaults suit a laptop. On a shared or public host, each of these is open to
 
 - Port 8000 serves `/jobs/search`, `/jobs`, `/stats` and `/initialize` without a token.
   Publish only 8501, or put both behind a proxy that requires sign-in.
-- CORS allows every origin.
+- Limit CORS_ALLOWED_ORIGINS to the UI and set ALLOW_REGISTRATION=false.
 - Scores and dismissed postings are shared by all accounts.
 - There is no TLS. Terminate it in a reverse proxy.
 
@@ -171,3 +171,21 @@ The defaults suit a laptop. On a shared or public host, each of these is open to
 | Port already allocated | A local `make dev` holds 8000 or 8501 | Stop the local processes, then `make docker-run` |
 | All accounts gone after an update | The container was replaced without a restore | Restore from your last `all_jobs.backup.db` |
 | Searches fail with a key error though `.env` is right | Container created before `.env` was edited | "Change a secret" above |
+
+## Hosted releases
+
+Main builds GHCR images tagged with the commit SHA. Protected version tags
+such as v1.0.0 are eligible for promotion. Check the image workflow summary
+for the app and MCP digest references. Native ARM64 and AMD64 builds must
+pass the app health and owner login check before publication.
+
+Keep INFRA_REPOSITORY unset until the receiving jobhunter-release.yml workflow
+exists on the infrastructure repository's main branch. Set it to the owner/repo
+and supply INFRA_REQUEST_TOKEN with permission to dispatch that workflow.
+Use a repository-scoped installation token and refresh before release. Protect
+version tags and restrict who may push them. Without the token, publishing
+does not request a deployment. Verify anonymous pulls after changing package
+visibility (#205). Dispatch sends only app_digest and mcp_digest. Check for
+the resulting infrastructure PR and approve the saved plan separately.
+To roll back, request the previous verified pair in the infrastructure repo.
+Do not start a second writer against the same database.
