@@ -19,6 +19,7 @@ class JobSearchRequest(BaseModel):
 class JobSearchResponse(BaseModel):
     """Response model for job search."""
     total_jobs_found: int = Field(..., description="Total number of jobs found")
+    rate_limited: bool = Field(False, description="Search stopped early after a JSearch rate limit")
     message: str = Field(..., description="Status message")
     success: bool = Field(..., description="Whether the search was successful")
 

@@ -24,6 +24,7 @@ accepted record except to mark it superseded.
 | [0008](0008-mcp-server-as-a-separate-http-client.md) | An MCP server that calls the REST API from its own package and container | 2026-12-10 | accepted |
 | [0009](0009-mcp-http-authentication.md) | Authenticate MCP HTTP clients (#203) | 2026-12-30 | proposed |
 | [0010](0010-optional-mcp-oauth.md) | Optional OAuth for hosted MCP (#203) | 2026-12-30 | proposed |
+| [0011](0011-jsearch-cooldown.md) | Pause JSearch after repeated rate limits (#165) | 2026-12-30 | proposed |
 
 Diagrams: [../architecture/c4.md](../architecture/c4.md).
 

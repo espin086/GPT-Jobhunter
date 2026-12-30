@@ -4,8 +4,6 @@ import json
 import logging
 import os
 import pprint
-import time
-import random
 import requests
 import platform
 from pathlib import Path
@@ -14,7 +12,7 @@ from dotenv import load_dotenv
 from jobhunter.FileHandler import FileHandler
 from tqdm import tqdm
 
-from jobhunter import config
+from jobhunter import config, jsearch
 
 # change current director to location of this file
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -43,12 +41,7 @@ SELECTED_KEYS = config.SELECTED_KEYS
 USE_CONCURRENT_REQUESTS = False  # Set to False to use sequential processing
 DELAY_BETWEEN_REQUESTS = 2.0  # Seconds between API calls (adjust as needed)
 
-# Retry settings for search_jobs
-MAX_RETRIES = 3
-INITIAL_BACKOFF = 2.0
-MAX_BACKOFF = 60.0
 
-# Define the search_jobs function directly here
 def search_jobs(search_term, page=1, country="us", date_posted="all", delay=DELAY_BETWEEN_REQUESTS):
     """Search for jobs using the API directly."""
     url = JOB_SEARCH_URL
@@ -63,69 +56,34 @@ def search_jobs(search_term, page=1, country="us", date_posted="all", delay=DELA
         "X-RapidAPI-Host": config.JOB_SEARCH_X_RAPIDAPI_HOST,
     }
 
-    # Implement retry logic with exponential backoff
-    retries = 0
-    backoff_time = INITIAL_BACKOFF
-    
-    # Apply initial delay before first request (throttling)
-    if delay > 0:
-        time.sleep(delay)
-    
-    while retries <= MAX_RETRIES:
-        try:
-            logging.info(f"Searching for '{search_term}' on page {page}...")
-            response = requests.get(url, headers=headers, params=querystring)
-            
-            # Handle rate limiting
-            if response.status_code == 429:
-                if retries == MAX_RETRIES:
-                    logging.error(f"Maximum retries reached for '{search_term}' on page {page}. Rate limit exceeded.")
-                    raise requests.exceptions.RequestException(f"429 Client Error: Too Many Requests for url: {response.url}")
-                
-                # Calculate backoff with jitter
-                jitter = random.uniform(0, 0.1 * backoff_time)
-                wait_time = min(backoff_time + jitter, MAX_BACKOFF)
-                
-                logging.warning(f"Rate limit hit. Retrying in {wait_time:.2f} seconds (retry {retries+1}/{MAX_RETRIES}).")
-                time.sleep(wait_time)
-                
-                # Increase backoff time exponentially
-                backoff_time *= 2
-                retries += 1
-                continue
-                
-            # Check for other errors
-            response.raise_for_status()
-            
-            # Parse response
-            json_object = response.json()
-            json_response_data = json_object.get("data")
-            # search-v2 nests the job list under data["jobs"]
-            if isinstance(json_response_data, dict):
-                json_response_data = json_response_data.get("jobs")
+    logging.info("Searching for '%s' on page %s...", search_term, page)
+    response = jsearch.request_page(
+        lambda: requests.get(url, headers=headers, params=querystring), delay
+    )
+    # Parse response
+    json_object = response.json()
+    json_response_data = json_object.get("data")
+    # search-v2 nests the job list under data["jobs"]
+    if isinstance(json_response_data, dict):
+        json_response_data = json_response_data.get("jobs")
 
-            if not json_response_data:
-                logging.warning(f"No jobs found for search term: '{search_term}' on page {page}.")
-                raise ValueError(f"No jobs found for search term: '{search_term}' on page {page}")
-                
-            logging.info(f"Found {len(json_response_data)} jobs for '{search_term}' on page {page}.")
-            return json_response_data
-            
-        except requests.exceptions.RequestException as req_err:
-            if "429" not in str(req_err):
-                logging.error(f"API Request failed: {req_err}")
-                raise
-                
-        except ValueError as value_err:
-            logging.error(f"An unexpected value error occurred: {value_err}")
-            raise
-    
-    # If we've exhausted retries
-    raise requests.exceptions.RequestException(f"Maximum retries reached for '{search_term}' on page {page}")
+    if not json_response_data:
+        logging.warning(
+            f"No jobs found for search term: '{search_term}' on page {page}."
+        )
+        raise ValueError(
+            f"No jobs found for search term: '{search_term}' on page {page}"
+        )
+
+    logging.info(
+        f"Found {len(json_response_data)} jobs for '{search_term}' on page {page}."
+    )
+    return json_response_data
+
 
 def get_all_jobs(search_term, pages, country="us", date_posted="all"):
     all_jobs = []
-    
+
     # Use the pages parameter instead of hardcoded value
     pages_to_fetch = pages
     for page_index in range(pages_to_fetch):
@@ -140,13 +98,13 @@ def get_all_jobs(search_term, pages, country="us", date_posted="all"):
                 date_posted=date_posted,
                 delay=DELAY_BETWEEN_REQUESTS
             )
-            
+
             if jobs:
                 logging.debug(f"Received {len(jobs)} jobs from API")
                 # Log a sample job to aid debugging if needed
                 if jobs and logging.getLogger().level <= logging.DEBUG:
                     logging.debug(f"Sample job data fields: {list(jobs[0].keys())}")
-                    
+
                 all_jobs.extend(jobs)
                 logging.debug(f"Appended {len(jobs)} jobs for page {page_number_for_api}")
                 for job in jobs:
@@ -159,6 +117,10 @@ def get_all_jobs(search_term, pages, country="us", date_posted="all"):
                     except Exception as e:
                         logging.error(f"Failed to save job data: {str(e)}")
                         logging.debug(f"Problematic job data: {json.dumps(job)[:500]}...")
+        except jsearch.RateLimited as exc:
+            logging.warning("%s. Keeping %d jobs for this title.", exc, len(all_jobs))
+            jsearch.rate_limited.set(True)
+            return all_jobs
         except ValueError as e:
             # This catches the "No jobs found" error from search_jobs
             logging.warning(f"{str(e)}")
@@ -170,13 +132,13 @@ def get_all_jobs(search_term, pages, country="us", date_posted="all"):
             )
             # Stop processing if an error occurs on the first page
             break 
-            
+
     # Check if we found any jobs across all pages
     if not all_jobs:
         error_msg = f"No jobs found for search term: '{search_term}' across all {pages} pages"
         logging.error(error_msg)
         raise ValueError(error_msg)
-        
+
     logging.info(f"Total jobs found for '{search_term}': {len(all_jobs)}")
     return all_jobs
 
@@ -185,6 +147,7 @@ def extract(POSITIONS, country="us", date_posted="all", location=""):
     """
     Load the data from the API and save it to a file.
     """
+    jsearch.rate_limited.set(False)
     # Enhanced debug logging for Docker environments
     logging.info("=== ENVIRONMENT DIAGNOSTICS ===")
     logging.info(f"Platform: {platform.platform()}")
@@ -256,6 +219,8 @@ def extract(POSITIONS, country="us", date_posted="all", location=""):
             search_results = {}  # To track results per position
             
             for position_index, position in enumerate(positions):
+                if jsearch.rate_limited.get():
+                    break
                 try:
                     # Try original position first
                     # Format search term according to API recommendation: "job title in location"
@@ -338,6 +303,8 @@ def extract(POSITIONS, country="us", date_posted="all", location=""):
                                     date_posted=date_posted,
                                 )
                                 
+                                if not fallback_jobs and jsearch.rate_limited.get():
+                                    break
                                 if fallback_jobs:
                                     logging.info(f"Fallback search successful! Found {len(fallback_jobs)} jobs")
                                     # Add fallback jobs to total
@@ -371,7 +338,9 @@ def extract(POSITIONS, country="us", date_posted="all", location=""):
             logging.info(f"Total jobs found across all positions: {total_jobs_found}")
             
             # Instead of raising an error when no jobs are found, return 0 and log a warning
-            if total_jobs_found == 0:
+            if jsearch.rate_limited.get():
+                logging.warning("JSearch rate limit reached. Try later or review your RapidAPI plan.")
+            elif total_jobs_found == 0:
                 warning_msg = (
                     f"No jobs found for any of the specified positions: {positions}. "
                     f"Please check:\n"
