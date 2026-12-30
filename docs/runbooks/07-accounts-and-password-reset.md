@@ -95,5 +95,15 @@ way to revoke one user's token alone.
 | Login answers 401 with the right password | Wrong account; username and email are separate fields at registration | Try the other identifier |
 | Reset confirm fails | Token older than 30 minutes, already used, or copied with extra characters | Request a new one |
 | No "token generated" line in the log | No account with that email, or the log level is above INFO | Check the email with the SQL in [runbook 06](06-database-backup-and-reset.md) |
-| 401 on every call for all users | `JWT_SECRET_KEY` changed or was unset at restart | Users log in again; set the key in `.env` |
+| 401 on every call for all users | `JWT_SECRET_KEY` changed at restart | Users log in again; set the key in `.env` |
 | 403 "Inactive user account" | `is_active` is 0 | Turn it back on |
+
+## Owner-only deployment
+
+Set ALLOW_REGISTRATION=false for both processes. The API rejects registration
+and local password reset requests and the UI hides sign-up. On an empty users
+table, JOBHUNTER_USERNAME and JOBHUNTER_PASSWORD create the owner with the
+reserved example address owner@example.com. Use a random password of at least
+eight characters. A restart never changes an existing account. Changing the
+environment alone cannot reset a password. Set JWT_SECRET_KEY with
+`openssl rand -hex 32` and restrict CORS_ALLOWED_ORIGINS to the UI origin.

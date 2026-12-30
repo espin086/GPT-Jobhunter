@@ -1,0 +1,108 @@
+name: Publish Job Hunter images
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'espin086/GPT-Jobhunter'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and exercise the native app
+        run: |
+          docker buildx build --load -t app:smoke .
+          bash scripts/smoke-hosted.sh app:smoke
+      - name: Push by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          mkdir digests
+          for image in gpt-jobhunter gpt-jobhunter-mcp; do
+            context=.
+            if [[ "$image" == *-mcp ]]; then context=mcp_server; fi
+            docker buildx build --platform "linux/$ARCH" --provenance=mode=max \
+              --output "type=image,name=ghcr.io/espin086/$image,push-by-digest=true,name-canonical=true,push=true" \
+              --metadata-file "$RUNNER_TEMP/meta.json" "$context"
+            jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' \
+              "$RUNNER_TEMP/meta.json" >"digests/$image-$ARCH"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    outputs:
+      app: ${{ steps.index.outputs.gpt-jobhunter }}
+      mcp: ${{ steps.index.outputs.gpt-jobhunter-mcp }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: digests-*
+          merge-multiple: true
+      - name: Assemble immutable release references
+        id: index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="sha-$GITHUB_SHA"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          [[ "$tag" =~ ^[a-zA-Z0-9_.-]{1,128}$ ]]
+          for image in gpt-jobhunter gpt-jobhunter-mcp; do
+            repo="ghcr.io/espin086/$image"
+            docker buildx imagetools create -t "$repo:$tag" --metadata-file meta.json \
+              "$repo@$(cat "$image-amd64")" "$repo@$(cat "$image-arm64")"
+            digest=$(jq -er '."containerimage.descriptor".digest | select(test("^sha256:[0-9a-f]{64}$"))' meta.json)
+            docker buildx imagetools inspect --raw "$repo@$digest" | jq -e \
+              '[.manifests[].platform | select(.os=="linux").architecture] | sort | unique == ["amd64","arm64"]'
+            echo "$image=$digest" >> "$GITHUB_OUTPUT"
+            echo "$repo@$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  request:
+    if: github.ref_type == 'tag' && github.ref_protected && vars.INFRA_REPOSITORY != ''
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      GH_TOKEN: ${{ secrets.INFRA_REQUEST_TOKEN }}
+    steps:
+      - if: env.GH_TOKEN != ''
+        name: Request a reviewed digest change
+        env:
+          TARGET: ${{ vars.INFRA_REPOSITORY }}
+          APP: ${{ needs.publish.outputs.app }}
+          MCP: ${{ needs.publish.outputs.mcp }}
+        run: |
+          gh workflow run jobhunter-release.yml --repo "$TARGET" --ref main \
+            -f app_digest="$APP" -f mcp_digest="$MCP"

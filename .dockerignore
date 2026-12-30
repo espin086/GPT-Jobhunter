@@ -66,3 +66,7 @@ jobhunter/temp/data/processed/*
 **/*.pdf
 **/*.docx
 **/*.xlsx
+**/*.db
+**/*.db-*
+**/.env*
+**/__pycache__

@@ -2,18 +2,20 @@
 Streamlit frontend for GPT Job Hunter that communicates with the FastAPI backend.
 """
 
-import streamlit as st
-import requests
-import pandas as pd
-import time
-import logging
 import html
 import io
 import json
-from typing import List, Dict, Any, Optional
+import logging
 import os
+import time
+from typing import Any, Dict, List, Optional
+
+import pandas as pd
+import requests
+import streamlit as st
 
 from jobhunter.frontend.theme import apply_theme, ats_score_class
+from jobhunter.hosting import registration_enabled
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -24,10 +26,7 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 
 # Set page config
 st.set_page_config(
-    page_title="GPT Job Hunter", 
-    page_icon="🔍",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    page_title="GPT Job Hunter", page_icon="🔍", layout="wide", initial_sidebar_state="expanded"
 )
 
 apply_theme()
@@ -46,7 +45,6 @@ def make_api_request(method: str, endpoint: str, timeout: int = 30, **kwargs) ->
             headers = {}
         headers["Authorization"] = f"Bearer {token}"
         kwargs["headers"] = headers
-        logger.info(f"Making authenticated request to {endpoint} with token: {token[:10]}...{token[-10:]}")
     else:
         logger.warning(f"No access token found for request to {endpoint}")
 
@@ -57,7 +55,11 @@ def make_api_request(method: str, endpoint: str, timeout: int = 30, **kwargs) ->
     except requests.exceptions.HTTPError as e:
         # Handle 401 Unauthorized - token expired or invalid
         if e.response.status_code == 401:
-            error_detail = e.response.json().get("detail", "Authentication failed") if e.response.text else "Authentication failed"
+            error_detail = (
+                e.response.json().get("detail", "Authentication failed")
+                if e.response.text
+                else "Authentication failed"
+            )
             logger.error(f"401 Unauthorized on {endpoint}: {error_detail}")
             st.error(f"Authentication failed: {error_detail}")
 
@@ -72,7 +74,9 @@ def make_api_request(method: str, endpoint: str, timeout: int = 30, **kwargs) ->
         st.error(f"API request failed: {e.response.status_code} - {e.response.text}")
         return {"error": str(e)}
     except requests.exceptions.ConnectionError:
-        st.error(f"Cannot connect to backend at {BACKEND_URL}. Please ensure the FastAPI server is running.")
+        st.error(
+            f"Cannot connect to backend at {BACKEND_URL}. Please ensure the FastAPI server is running."
+        )
         return {"error": "Connection failed"}
     except requests.exceptions.RequestException as e:
         st.error(f"API request failed: {str(e)}")
@@ -96,14 +100,13 @@ def check_backend_health() -> bool:
 # Authentication Functions
 # ============================================================================
 
+
 def login_user(username_or_email: str, password: str) -> bool:
     """Login user and store JWT token."""
     try:
         url = f"{BACKEND_URL}/auth/login"
         response = requests.post(
-            url,
-            json={"username_or_email": username_or_email, "password": password},
-            timeout=10
+            url, json={"username_or_email": username_or_email, "password": password}, timeout=10
         )
         response.raise_for_status()
         data = response.json()
@@ -116,7 +119,7 @@ def login_user(username_or_email: str, password: str) -> bool:
         st.session_state.user_info = {
             "username": user_data.get("username"),
             "email": user_data.get("email"),
-            "full_name": user_data.get("full_name")
+            "full_name": user_data.get("full_name"),
         }
         return True
     except requests.exceptions.HTTPError as e:
@@ -140,9 +143,9 @@ def register_user(email: str, username: str, password: str, full_name: str = "")
                 "email": email,
                 "username": username,
                 "password": password,
-                "full_name": full_name
+                "full_name": full_name,
             },
-            timeout=10
+            timeout=10,
         )
         response.raise_for_status()
         st.success("Registration successful! Please log in.")
@@ -175,8 +178,14 @@ def is_logged_in() -> bool:
 
 def show_login_page():
     """Display login/register page."""
-    st.markdown('<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>', unsafe_allow_html=True)
-    st.markdown('<p class="subtitle">AI-powered job search with intelligent resume matching</p>', unsafe_allow_html=True)
+    st.markdown(
+        '<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<p class="subtitle">AI-powered job search with intelligent resume matching</p>',
+        unsafe_allow_html=True,
+    )
 
     st.markdown("---")
 
@@ -187,7 +196,10 @@ def show_login_page():
         return
 
     # Create tabs for login and register
-    tab1, tab2 = st.tabs(["🔑 Login", "📝 Register"])
+    if registration_enabled():
+        tab1, tab2 = st.tabs(["🔑 Login", "📝 Register"])
+    else:
+        tab1, tab2 = st.container(), None
 
     with tab1:
         st.subheader("Login to Your Account")
@@ -205,6 +217,8 @@ def show_login_page():
                         st.success("✅ Login successful!")
                         st.rerun()
 
+    if tab2 is None:
+        return
     with tab2:
         st.subheader("Create New Account")
         st.markdown("*Get started in one step - create your account and upload your resume!*")
@@ -219,19 +233,23 @@ def show_login_page():
         with col1:
             reg_password = st.text_input("Password *", type="password", key="reg_password")
         with col2:
-            reg_password_confirm = st.text_input("Confirm Password *", type="password", key="reg_password_confirm")
+            reg_password_confirm = st.text_input(
+                "Confirm Password *", type="password", key="reg_password_confirm"
+            )
 
         st.markdown("---")
 
         # Resume upload section (REQUIRED)
         st.markdown("##### Upload Your Resume *")
-        st.info("📄 Your resume is required to get personalized job matches. We'll analyze it to find jobs that match your skills!")
+        st.info(
+            "📄 Your resume is required to get personalized job matches. We'll analyze it to find jobs that match your skills!"
+        )
 
         resume_file = st.file_uploader(
             "Choose your resume (PDF or TXT)",
-            type=['pdf', 'txt'],
+            type=["pdf", "txt"],
             key="registration_resume",
-            help="Upload your resume to get started with AI-powered job matching"
+            help="Upload your resume to get started with AI-powered job matching",
         )
 
         if resume_file:
@@ -242,7 +260,9 @@ def show_login_page():
         st.markdown("---")
 
         # Register button
-        if st.button("🚀 Create Account & Start Job Hunting!", type="primary", use_container_width=True):
+        if st.button(
+            "🚀 Create Account & Start Job Hunting!", type="primary", use_container_width=True
+        ):
             # Validation
             errors = []
             if not reg_email:
@@ -279,11 +299,15 @@ def show_login_page():
                                         st.session_state.show_onboarding = True
                                         st.session_state.onboarding_resume = resume_file.name
                                         st.balloons()
-                                        st.success("🎉 All set! Starting your personalized job hunt setup...")
+                                        st.success(
+                                            "🎉 All set! Starting your personalized job hunt setup..."
+                                        )
                                         time.sleep(2)
                                         st.rerun()
                                     else:
-                                        st.error("Resume upload failed. You can upload it after logging in.")
+                                        st.error(
+                                            "Resume upload failed. You can upload it after logging in."
+                                        )
                                         st.rerun()
                             else:
                                 st.error("Auto-login failed. Please log in manually.")
@@ -347,14 +371,16 @@ def get_resumes() -> List[str]:
         return []
 
 
-def search_jobs(job_titles: List[str], country: str = "us", date_posted: str = "all", location: str = "") -> Dict[str, Any]:
+def search_jobs(
+    job_titles: List[str], country: str = "us", date_posted: str = "all", location: str = ""
+) -> Dict[str, Any]:
     """Search for jobs via backend."""
     try:
         data = {
             "job_titles": job_titles,
             "country": country,
             "date_posted": date_posted,
-            "location": location
+            "location": location,
         }
         # Use longer timeout for job searches (3 minutes) since they involve external API calls
         return make_api_request("POST", "/jobs/search", timeout=180, json=data)
@@ -439,7 +465,9 @@ def update_job_status(job_id: int, new_status: str) -> bool:
         return False
 
 
-def optimize_resume(resume_name: str, num_jobs: int = 20, filters: Dict[str, Any] = None) -> Dict[str, Any]:
+def optimize_resume(
+    resume_name: str, num_jobs: int = 20, filters: Dict[str, Any] = None
+) -> Dict[str, Any]:
     """Get resume optimization suggestions from backend with optional filters."""
     try:
         data = {"resume_name": resume_name, "num_jobs": num_jobs}
@@ -454,13 +482,12 @@ def optimize_resume(resume_name: str, num_jobs: int = 20, filters: Dict[str, Any
         return {"success": False, "message": "Optimization request failed"}
 
 
-def generate_optimized_resume(resume_name: str, optimization_results: Dict[str, Any]) -> Dict[str, Any]:
+def generate_optimized_resume(
+    resume_name: str, optimization_results: Dict[str, Any]
+) -> Dict[str, Any]:
     """Generate optimized resume HTML from backend."""
     try:
-        data = {
-            "resume_name": resume_name,
-            "optimization_results": optimization_results
-        }
+        data = {"resume_name": resume_name, "optimization_results": optimization_results}
         # Use longer timeout for AI processing (resume generation)
         return make_api_request("POST", "/resumes/generate-optimized", timeout=180, json=data)
     except:
@@ -489,9 +516,9 @@ def format_relative_time(date_str: str) -> str:
 
         # Try ISO format with timezone (e.g., 2025-12-08T00:00:00.000Z)
         try:
-            if 'T' in date_str:
+            if "T" in date_str:
                 # Remove timezone and milliseconds for easier parsing
-                clean_date = date_str.split('T')[0]
+                clean_date = date_str.split("T")[0]
                 job_date = datetime.strptime(clean_date, "%Y-%m-%d")
         except:
             pass
@@ -532,7 +559,9 @@ def format_relative_time(date_str: str) -> str:
         return "Recently"
 
 
-def format_salary(salary_low: Optional[float], salary_high: Optional[float], currency: Optional[str] = "USD") -> str:
+def format_salary(
+    salary_low: Optional[float], salary_high: Optional[float], currency: Optional[str] = "USD"
+) -> str:
     """Format salary range for display."""
     if not salary_low and not salary_high:
         return None
@@ -594,7 +623,11 @@ def render_job_card(job: Dict[str, Any], index: int):
     salary_display = html.escape(salary_str) if salary_str else ""
 
     # Build salary badge HTML (always include, even if empty, to maintain structure)
-    salary_badge_html = f'<span class="job-badge badge-salary">💰 {salary_display}</span>' if salary_str else '<span></span>'
+    salary_badge_html = (
+        f'<span class="job-badge badge-salary">💰 {salary_display}</span>'
+        if salary_str
+        else "<span></span>"
+    )
 
     # Build card HTML - ensure it's always valid with no conditional structure
     card_html = f"""<div class="job-card">
@@ -623,7 +656,7 @@ def render_job_card(job: Dict[str, Any], index: int):
             # Use markdown link styled as button for older Streamlit versions
             st.markdown(
                 f'<a class="btn-link" href="{apply_link}" target="_blank" rel="noopener noreferrer">Apply now</a>',
-                unsafe_allow_html=True
+                unsafe_allow_html=True,
             )
         else:
             st.markdown('<div class="no-link">No link</div>', unsafe_allow_html=True)
@@ -640,7 +673,9 @@ def render_job_card(job: Dict[str, Any], index: int):
             # Store the expanded state in session
             if f"expanded_{index}" not in st.session_state:
                 st.session_state[f"expanded_{index}"] = False
-            st.session_state[f"expanded_{index}"] = not st.session_state.get(f"expanded_{index}", False)
+            st.session_state[f"expanded_{index}"] = not st.session_state.get(
+                f"expanded_{index}", False
+            )
     with col4:
         if st.button("👎 Pass", key=f"pass_{index}", use_container_width=True):
             job_id = job.get("id")
@@ -704,26 +739,26 @@ STEP_DETAILS = {
         "name": "Analyzing Resume",
         "icon": "🧠",
         "active_message": "Our AI is reading your resume and identifying your key skills...",
-        "complete_message": "Resume analyzed successfully!"
+        "complete_message": "Resume analyzed successfully!",
     },
     "job_search": {
         "name": "Searching Jobs",
         "icon": "🔍",
         "active_message": "Hunting for jobs matching your profile...",
-        "complete_message": "Job search complete!"
+        "complete_message": "Job search complete!",
     },
     "similarity_calculation": {
         "name": "Calculating Matches",
         "icon": "📊",
         "active_message": "Computing how well each job matches your skills...",
-        "complete_message": "Match scores calculated!"
+        "complete_message": "Match scores calculated!",
     },
     "resume_optimization": {
         "name": "Optimizing Resume",
         "icon": "✨",
         "active_message": "Generating ATS optimization recommendations...",
-        "complete_message": "Optimization tips ready!"
-    }
+        "complete_message": "Optimization tips ready!",
+    },
 }
 
 
@@ -738,7 +773,10 @@ def show_onboarding_screen(resume_name: str):
 
     # Full-page onboarding view
     st.markdown('<h1 class="main-header">Setting up your job hunt</h1>', unsafe_allow_html=True)
-    st.markdown('<p class="subtitle">Hang tight! We\'re doing the heavy lifting so you don\'t have to.</p>', unsafe_allow_html=True)
+    st.markdown(
+        "<p class=\"subtitle\">Hang tight! We're doing the heavy lifting so you don't have to.</p>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown("---")
 
@@ -748,7 +786,12 @@ def show_onboarding_screen(resume_name: str):
     facts_container = st.container()
 
     # Initialize step tracking
-    steps_order = ["job_title_suggestions", "job_search", "similarity_calculation", "resume_optimization"]
+    steps_order = [
+        "job_title_suggestions",
+        "job_search",
+        "similarity_calculation",
+        "resume_optimization",
+    ]
     step_results = {}
 
     with progress_container:
@@ -768,13 +811,16 @@ def show_onboarding_screen(resume_name: str):
         for step_name in steps_order:
             step_info = STEP_DETAILS[step_name]
             step_placeholders[step_name] = st.empty()
-            step_placeholders[step_name].markdown(f"""
+            step_placeholders[step_name].markdown(
+                f"""
             <div class="callout">
                 <span>⏳</span>
                 <strong>{step_info['name']}</strong>
                 <span class="status">Pending</span>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
     # Run the onboarding workflow
     progress_bar.progress(5, text="🧠 Connecting to AI services...")
@@ -819,25 +865,33 @@ def show_onboarding_screen(resume_name: str):
                     score = step_data.get("overall_score", 0)
                     detail_text = f"<span class='detail'>→ ATS Score: {score}/100</span>"
 
-                step_placeholders[step_name].markdown(f"""
+                step_placeholders[step_name].markdown(
+                    f"""
                 <div class="callout callout-success">
                     <span>✅</span>
                     <strong>{step_info['name']}</strong>
                     <span class="status">{step_info.get('complete_message', 'Complete!')}</span>
                     {detail_text}
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
             else:
                 # Show failure state
-                step_placeholders[step_name].markdown(f"""
+                step_placeholders[step_name].markdown(
+                    f"""
                 <div class="callout callout-warning">
                     <span>⚠️</span>
                     <strong>{step_info['name']}</strong>
                     <span class="status">{step_message[:50]}...</span>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
 
-            progress_bar.progress(int(progress_pct), text=f"{step_info['icon']} {step_info['name']} complete!")
+            progress_bar.progress(
+                int(progress_pct), text=f"{step_info['icon']} {step_info['name']} complete!"
+            )
 
         # Final progress
         progress_bar.progress(100, text="🎉 Onboarding complete!")
@@ -880,14 +934,14 @@ def show_onboarding_screen(resume_name: str):
                 "ats_tips": optimization_data.get("ats_tips", []),
                 "jobs_analyzed": optimization_data.get("jobs_analyzed", 0),
                 "analysis_source": optimization_data.get("analysis_source", "job_database"),
-                "message": f"Analyzed resume against {optimization_data.get('jobs_analyzed', 0)} similar jobs"
+                "message": f"Analyzed resume against {optimization_data.get('jobs_analyzed', 0)} similar jobs",
             }
         else:
             st.session_state.optimization_results = {
                 "success": True,
                 "overall_score": result.get("optimization_score", 0),
                 "jobs_analyzed": result.get("jobs_with_similarity", 0),
-                "analysis_source": "job_database"
+                "analysis_source": "job_database",
             }
 
         st.session_state.similarity_needs_update = False
@@ -925,17 +979,25 @@ def show_onboarding_screen(resume_name: str):
 
 def main():
     """Main Streamlit application."""
-    
+
     # Check backend health
     if not check_backend_health():
         st.error("🚨 Backend service is not available. Please start the FastAPI backend first.")
-        st.info("Run: `python -m jobhunter.backend.api` or `uvicorn jobhunter.backend.api:app --host 0.0.0.0 --port 8000`")
+        st.info(
+            "Run: `python -m jobhunter.backend.api` or `uvicorn jobhunter.backend.api:app --host 0.0.0.0 --port 8000`"
+        )
         return
-    
+
     # Main header with improved styling
-    st.markdown('<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>', unsafe_allow_html=True)
-    st.markdown('<p class="subtitle">AI-powered job search with intelligent resume matching</p>', unsafe_allow_html=True)
-    
+    st.markdown(
+        '<h1 class="main-header">GPT <span class="accent">Job Hunter</span></h1>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<p class="subtitle">AI-powered job search with intelligent resume matching</p>',
+        unsafe_allow_html=True,
+    )
+
     # Initialize session state
     if "selected_resume" not in st.session_state:
         st.session_state.selected_resume = None
@@ -955,7 +1017,10 @@ def main():
         st.session_state.last_optimized_resume = None
 
     # Clear cached Word bytes if resume changed
-    if "last_optimized_resume" in st.session_state and st.session_state.last_optimized_resume != st.session_state.selected_resume:
+    if (
+        "last_optimized_resume" in st.session_state
+        and st.session_state.last_optimized_resume != st.session_state.selected_resume
+    ):
         if "word_docx_bytes" in st.session_state:
             del st.session_state.word_docx_bytes
         if "word_filename" in st.session_state:
@@ -966,12 +1031,15 @@ def main():
         # User info and logout button
         if is_logged_in() and "user_info" in st.session_state:
             user_info = st.session_state.user_info
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div class="user-chip">
                 <div class="name">👤 {user_info.get('username', 'User')}</div>
                 <div class="email">{user_info.get('email', '')}</div>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
             # Debug: Check if token exists
             token = st.session_state.get("access_token")
@@ -1008,14 +1076,18 @@ def main():
                 st.session_state.selected_resume = resumes[-1]
 
             # Resume selector dropdown
-            current_index = resumes.index(st.session_state.selected_resume) if st.session_state.selected_resume in resumes else 0
+            current_index = (
+                resumes.index(st.session_state.selected_resume)
+                if st.session_state.selected_resume in resumes
+                else 0
+            )
 
             selected = st.selectbox(
                 "Select Resume",
                 options=resumes,
                 index=current_index,
                 key="resume_selector",
-                help="Choose which resume to use for job matching and optimization"
+                help="Choose which resume to use for job matching and optimization",
             )
 
             # Check if resume changed
@@ -1033,18 +1105,22 @@ def main():
             if job_count > 0:
                 # Check if similarity scores need updating
                 needs_update = (
-                    st.session_state.similarity_needs_update or
-                    st.session_state.last_similarity_resume != st.session_state.selected_resume
+                    st.session_state.similarity_needs_update
+                    or st.session_state.last_similarity_resume != st.session_state.selected_resume
                 )
 
                 if needs_update:
                     st.warning(f"⚠️ Similarity scores need updating for **{selected}**")
                     if st.button("🔄 Update Job Matches", use_container_width=True, type="primary"):
-                        with st.spinner("Recalculating similarity scores... This may take a moment."):
+                        with st.spinner(
+                            "Recalculating similarity scores... This may take a moment."
+                        ):
                             result = update_similarity_scores(st.session_state.selected_resume)
                             if result.get("success"):
                                 st.session_state.similarity_needs_update = False
-                                st.session_state.last_similarity_resume = st.session_state.selected_resume
+                                st.session_state.last_similarity_resume = (
+                                    st.session_state.selected_resume
+                                )
                                 st.success(f"✅ Updated {result.get('jobs_updated', 0)} jobs!")
                                 st.rerun()
                             else:
@@ -1057,13 +1133,18 @@ def main():
             # Upload new resume (collapsed by default)
             with st.expander("📤 Upload New Resume"):
                 st.info("📄 Upload a new resume to automatically search for matching jobs!")
-                uploaded_file = st.file_uploader("Choose a file", type=['txt', 'pdf'], key="resume_uploader")
+                uploaded_file = st.file_uploader(
+                    "Choose a file", type=["txt", "pdf"], key="resume_uploader"
+                )
 
                 # Auto-upload when file is selected
                 if uploaded_file is not None:
                     # Use session state to track if this file has been processed
                     file_key = f"{uploaded_file.name}_{uploaded_file.size}"
-                    if 'last_uploaded_file' not in st.session_state or st.session_state.last_uploaded_file != file_key:
+                    if (
+                        "last_uploaded_file" not in st.session_state
+                        or st.session_state.last_uploaded_file != file_key
+                    ):
                         with st.spinner("Uploading resume..."):
                             try:
                                 success = upload_resume_file(uploaded_file)
@@ -1089,13 +1170,20 @@ def main():
                 st.session_state.job_suggestions = None
 
             st.info("👋 **Start by uploading your resume** to get personalized job matches!")
-            st.markdown("*We'll automatically find jobs matching your skills and optimize your resume for ATS.*")
-            uploaded_file = st.file_uploader("Choose a file", type=['txt', 'pdf'], key="first_resume_uploader")
+            st.markdown(
+                "*We'll automatically find jobs matching your skills and optimize your resume for ATS.*"
+            )
+            uploaded_file = st.file_uploader(
+                "Choose a file", type=["txt", "pdf"], key="first_resume_uploader"
+            )
 
             # Auto-upload when file is selected
             if uploaded_file is not None:
                 file_key = f"{uploaded_file.name}_{uploaded_file.size}"
-                if 'last_uploaded_file' not in st.session_state or st.session_state.last_uploaded_file != file_key:
+                if (
+                    "last_uploaded_file" not in st.session_state
+                    or st.session_state.last_uploaded_file != file_key
+                ):
                     with st.spinner("Uploading resume..."):
                         try:
                             success = upload_resume_file(uploaded_file)
@@ -1105,7 +1193,9 @@ def main():
                                 # Trigger onboarding workflow for the new resume
                                 st.session_state.show_onboarding = True
                                 st.session_state.onboarding_resume = uploaded_file.name
-                                st.success(f"✅ Resume uploaded! Starting your personalized job search...")
+                                st.success(
+                                    f"✅ Resume uploaded! Starting your personalized job search..."
+                                )
                                 time.sleep(1)
                                 st.rerun()
                             else:
@@ -1132,7 +1222,9 @@ def main():
                 cols = st.columns(len(st.session_state.job_suggestions))
                 for i, suggestion in enumerate(st.session_state.job_suggestions):
                     with cols[i]:
-                        if st.button(f"💼 {suggestion}", key=f"suggestion_{i}", use_container_width=True):
+                        if st.button(
+                            f"💼 {suggestion}", key=f"suggestion_{i}", use_container_width=True
+                        ):
                             # Pre-fill the job search form with this suggestion
                             st.session_state.pre_fill_job_title = suggestion
 
@@ -1165,7 +1257,7 @@ def main():
                 value=default_value,
                 placeholder="Software Engineer\nData Scientist\nProduct Manager",
                 height=100,
-                help="Enter one job title per line"
+                help="Enter one job title per line",
             )
 
             location = st.text_input("📍 Location (optional)", placeholder="San Francisco, CA")
@@ -1179,7 +1271,9 @@ def main():
             search_submitted = st.form_submit_button("🚀 Search Jobs", use_container_width=True)
 
             if search_submitted and job_titles_input.strip():
-                job_titles = [title.strip() for title in job_titles_input.strip().split('\n') if title.strip()]
+                job_titles = [
+                    title.strip() for title in job_titles_input.strip().split("\n") if title.strip()
+                ]
 
                 with st.spinner("🔄 Searching for jobs and calculating matches..."):
                     result = search_jobs(job_titles, country, date_posted, location)
@@ -1192,7 +1286,7 @@ def main():
                             st.warning("⚠️ No jobs found. Try different titles or locations.")
                     else:
                         st.error(f"❌ Search failed: {result['error']}")
-    
+
     # Main content area with tabs
     tab0, tab1, tab2 = st.tabs(["🎯 Resume Optimizer", "📊 Job Matches", "📋 Job Tracker"])
 
@@ -1212,9 +1306,13 @@ def main():
             job_count = stats.get("jobs_with_similarity_scores", 0)
 
             if job_count > 0:
-                st.info(f"📊 Found **{job_count} jobs** in your search history. Analysis will use the top matching jobs.")
+                st.info(
+                    f"📊 Found **{job_count} jobs** in your search history. Analysis will use the top matching jobs."
+                )
             else:
-                st.warning("💡 No job searches yet. Analysis will use AI's general knowledge. For better results, search for jobs first!")
+                st.warning(
+                    "💡 No job searches yet. Analysis will use AI's general knowledge. For better results, search for jobs first!"
+                )
 
             # Analysis parameters
             col1, col2 = st.columns([2, 1])
@@ -1224,10 +1322,12 @@ def main():
                     min_value=5,
                     max_value=30,
                     value=20,
-                    help="Analyze against your top N most similar jobs"
+                    help="Analyze against your top N most similar jobs",
                 )
             with col2:
-                analyze_button = st.button("🔍 Analyze My Resume", type="primary", use_container_width=True)
+                analyze_button = st.button(
+                    "🔍 Analyze My Resume", type="primary", use_container_width=True
+                )
 
             # Basic filters
             st.subheader("🎯 Filter & Refine Your Analysis")
@@ -1239,20 +1339,20 @@ def main():
                     1.0,
                     0.0,
                     0.05,
-                    help="Only analyze jobs with at least this similarity score"
+                    help="Only analyze jobs with at least this similarity score",
                 )
             with col2:
                 resume_location_filter = st.text_input(
                     "Location",
                     placeholder="San Francisco, Remote...",
-                    help="Filter by location (city, state, country)"
+                    help="Filter by location (city, state, country)",
                 )
             with col3:
                 resume_remote_filter = st.selectbox(
                     "Work Style",
                     ["All", "Remote Only", "Hybrid", "On-site"],
                     index=0,
-                    help="Filter by remote status"
+                    help="Filter by remote status",
                 )
 
             # Advanced filters
@@ -1260,20 +1360,16 @@ def main():
                 col1, col2 = st.columns(2)
                 with col1:
                     resume_company_filter = st.text_input(
-                        "Company",
-                        placeholder="Google, Apple...",
-                        help="Filter by company name"
+                        "Company", placeholder="Google, Apple...", help="Filter by company name"
                     )
                     resume_title_filter = st.text_input(
-                        "Job Title",
-                        placeholder="Engineer, Manager...",
-                        help="Filter by job title"
+                        "Job Title", placeholder="Engineer, Manager...", help="Filter by job title"
                     )
                     resume_job_type_filter = st.selectbox(
                         "Job Type",
                         ["All", "Full-time", "Part-time", "Contract", "Temporary"],
                         index=0,
-                        help="Filter by job type"
+                        help="Filter by job type",
                     )
                 with col2:
                     resume_min_salary = st.number_input(
@@ -1281,14 +1377,14 @@ def main():
                         min_value=0,
                         value=0,
                         step=10000,
-                        help="Filter by minimum salary (0 for no limit)"
+                        help="Filter by minimum salary (0 for no limit)",
                     )
                     resume_max_salary = st.number_input(
                         "Max Salary ($)",
                         min_value=0,
                         value=0,
                         step=10000,
-                        help="Filter by maximum salary (0 for no limit)"
+                        help="Filter by maximum salary (0 for no limit)",
                     )
                     st.caption("💡 Leave salary at 0 to show all")
 
@@ -1321,7 +1417,9 @@ def main():
             col1, col2 = st.columns([2, 1])
             with col1:
                 if filtered_count > 0:
-                    st.success(f"✅ Analysis will use **{filtered_count}** jobs matching your filters")
+                    st.success(
+                        f"✅ Analysis will use **{filtered_count}** jobs matching your filters"
+                    )
                 else:
                     st.warning("⚠️ No jobs match your current filters. Consider adjusting them.")
             with col2:
@@ -1353,7 +1451,9 @@ def main():
                     if resume_max_salary > 0:
                         optimization_filters["max_salary"] = resume_max_salary
 
-                    result = optimize_resume(st.session_state.selected_resume, num_jobs_to_analyze, optimization_filters)
+                    result = optimize_resume(
+                        st.session_state.selected_resume, num_jobs_to_analyze, optimization_filters
+                    )
                     st.session_state.optimization_results = result
                     # Store the number of jobs and filters used for re-analysis
                     st.session_state.num_jobs_analyzed = num_jobs_to_analyze
@@ -1361,29 +1461,46 @@ def main():
 
                     # Auto-generate the optimized resume
                     if result.get("success"):
-                        with st.spinner("✨ AI is creating your optimized resume... This may take 1-2 minutes."):
+                        with st.spinner(
+                            "✨ AI is creating your optimized resume... This may take 1-2 minutes."
+                        ):
                             optimization_data = {
                                 "missing_keywords": result.get("missing_keywords", []),
                                 "keyword_suggestions": [
                                     {
-                                        "current": ks.current if hasattr(ks, 'current') else ks.get('current', ''),
-                                        "suggested": ks.suggested if hasattr(ks, 'suggested') else ks.get('suggested', ''),
-                                        "reason": ks.reason if hasattr(ks, 'reason') else ks.get('reason', '')
+                                        "current": (
+                                            ks.current
+                                            if hasattr(ks, "current")
+                                            else ks.get("current", "")
+                                        ),
+                                        "suggested": (
+                                            ks.suggested
+                                            if hasattr(ks, "suggested")
+                                            else ks.get("suggested", "")
+                                        ),
+                                        "reason": (
+                                            ks.reason
+                                            if hasattr(ks, "reason")
+                                            else ks.get("reason", "")
+                                        ),
                                     }
                                     for ks in result.get("keyword_suggestions", [])
                                 ],
                                 "ats_tips": result.get("ats_tips", []),
-                                "overall_score": result.get("overall_score", 0)
+                                "overall_score": result.get("overall_score", 0),
                             }
 
                             generated_result = generate_optimized_resume(
-                                st.session_state.selected_resume,
-                                optimization_data
+                                st.session_state.selected_resume, optimization_data
                             )
 
                             if generated_result.get("success"):
-                                st.session_state.generated_resume_html = generated_result.get("html_content")
-                                st.session_state.last_optimized_resume = st.session_state.selected_resume
+                                st.session_state.generated_resume_html = generated_result.get(
+                                    "html_content"
+                                )
+                                st.session_state.last_optimized_resume = (
+                                    st.session_state.selected_resume
+                                )
                                 # Clear any cached Word bytes since we have new HTML
                                 if "word_docx_bytes" in st.session_state:
                                     del st.session_state.word_docx_bytes
@@ -1391,7 +1508,9 @@ def main():
                                     del st.session_state.word_filename
                                 st.success("✅ Optimized resume generated successfully!")
                             else:
-                                st.error(f"❌ Resume generation failed: {generated_result.get('message', 'Unknown error')}")
+                                st.error(
+                                    f"❌ Resume generation failed: {generated_result.get('message', 'Unknown error')}"
+                                )
 
             # Display results
             if st.session_state.optimization_results:
@@ -1426,16 +1545,21 @@ def main():
                             score_emoji = "⚠️"
                             score_label = "Needs Work"
 
-                        st.markdown(f"""
+                        st.markdown(
+                            f"""
                         <div class="ats-score">
                             <div class="value {score_class}">{score}</div>
                             <div class="label">ATS compatibility score</div>
                             <div class="verdict {score_class}">{score_emoji} {score_label}</div>
                         </div>
-                        """, unsafe_allow_html=True)
+                        """,
+                            unsafe_allow_html=True,
+                        )
 
                         if analysis_source == "job_database":
-                            st.caption(f"📊 Based on analysis of {jobs_analyzed} jobs from your searches")
+                            st.caption(
+                                f"📊 Based on analysis of {jobs_analyzed} jobs from your searches"
+                            )
                         else:
                             st.caption("🤖 Based on AI's general knowledge of job market trends")
 
@@ -1443,7 +1567,9 @@ def main():
 
                     # Missing Keywords Section
                     st.subheader("🔑 Missing Keywords")
-                    st.markdown("*Add these keywords to your resume - they appear in your target jobs but are missing from your resume:*")
+                    st.markdown(
+                        "*Add these keywords to your resume - they appear in your target jobs but are missing from your resume:*"
+                    )
 
                     missing_keywords = result.get("missing_keywords", [])
                     if missing_keywords:
@@ -1451,11 +1577,14 @@ def main():
                         cols = st.columns(4)
                         for i, keyword in enumerate(missing_keywords):
                             with cols[i % 4]:
-                                st.markdown(f"""
+                                st.markdown(
+                                    f"""
                                 <div class="keyword-chip">
                                     {keyword}
                                 </div>
-                                """, unsafe_allow_html=True)
+                                """,
+                                    unsafe_allow_html=True,
+                                )
                     else:
                         st.success("✅ Great! No critical keywords missing.")
 
@@ -1463,13 +1592,15 @@ def main():
 
                     # Keyword Suggestions Section
                     st.subheader("💡 Keyword Improvements")
-                    st.markdown("*Consider these alternative or enhanced keywords for better ATS matching:*")
+                    st.markdown(
+                        "*Consider these alternative or enhanced keywords for better ATS matching:*"
+                    )
 
                     keyword_suggestions = result.get("keyword_suggestions", [])
                     if keyword_suggestions:
                         for i, suggestion in enumerate(keyword_suggestions):
                             # Handle both dict and Pydantic model formats
-                            if hasattr(suggestion, 'current'):
+                            if hasattr(suggestion, "current"):
                                 current = suggestion.current
                                 suggested = suggestion.suggested
                                 reason = suggestion.reason
@@ -1481,13 +1612,16 @@ def main():
                             with st.container():
                                 col1, col2 = st.columns([3, 2])
                                 with col1:
-                                    st.markdown(f"""
+                                    st.markdown(
+                                        f"""
                                     <div class="callout callout-accent">
                                         <span class="kw-old">{current}</span>
                                         <span class="kw-arrow">→</span>
                                         <span class="kw-new">{suggested}</span>
                                     </div>
-                                    """, unsafe_allow_html=True)
+                                    """,
+                                        unsafe_allow_html=True,
+                                    )
                                 with col2:
                                     st.caption(f"💡 {reason}")
                     else:
@@ -1497,16 +1631,21 @@ def main():
 
                     # ATS Tips Section
                     st.subheader("📝 ATS Optimization Tips")
-                    st.markdown("*Actionable recommendations to improve your resume's ATS compatibility:*")
+                    st.markdown(
+                        "*Actionable recommendations to improve your resume's ATS compatibility:*"
+                    )
 
                     ats_tips = result.get("ats_tips", [])
                     if ats_tips:
                         for i, tip in enumerate(ats_tips, 1):
-                            st.markdown(f"""
+                            st.markdown(
+                                f"""
                             <div class="callout callout-success">
                                 <strong>{i}.</strong> {tip}
                             </div>
-                            """, unsafe_allow_html=True)
+                            """,
+                                unsafe_allow_html=True,
+                            )
                     else:
                         st.info("No additional tips at this time.")
 
@@ -1518,8 +1657,12 @@ def main():
                             # Re-run the analysis with the same parameters and filters
                             num_jobs_param = st.session_state.get("num_jobs_analyzed", 20)
                             filters_param = st.session_state.get("optimization_filters", None)
-                            with st.spinner("🤖 AI is re-analyzing your resume... This may take 30-60 seconds."):
-                                result = optimize_resume(st.session_state.selected_resume, num_jobs_param, filters_param)
+                            with st.spinner(
+                                "🤖 AI is re-analyzing your resume... This may take 30-60 seconds."
+                            ):
+                                result = optimize_resume(
+                                    st.session_state.selected_resume, num_jobs_param, filters_param
+                                )
                                 st.session_state.optimization_results = result
                             st.rerun()
                     with col2:
@@ -1542,46 +1685,56 @@ def main():
                                 with st.spinner("📝 Preparing Word document..."):
                                     try:
                                         # Only send resume_name - HTML will be fetched from database by backend
-                                        data = {
-                                            "resume_name": st.session_state.selected_resume
-                                        }
+                                        data = {"resume_name": st.session_state.selected_resume}
                                         url = f"{BACKEND_URL}/resumes/download-word"
                                         token = st.session_state.get("access_token")
                                         headers = {"Authorization": f"Bearer {token}"}
-                                        response = requests.post(url, json=data, headers=headers, timeout=60)
+                                        response = requests.post(
+                                            url, json=data, headers=headers, timeout=60
+                                        )
                                         if response.status_code == 200:
                                             st.session_state.word_docx_bytes = response.content
                                             st.session_state.word_filename = f"{st.session_state.selected_resume.rsplit('.', 1)[0]}_optimized.docx"
                                         else:
-                                            st.error(f"Failed to prepare Word document: {response.text}")
+                                            st.error(
+                                                f"Failed to prepare Word document: {response.text}"
+                                            )
                                     except Exception as e:
                                         logger.error(f"Word generation error: {e}")
                                         st.error(f"Error preparing Word document: {str(e)}")
 
                             # Word download button
-                            if "word_docx_bytes" in st.session_state and st.session_state.word_docx_bytes:
+                            if (
+                                "word_docx_bytes" in st.session_state
+                                and st.session_state.word_docx_bytes
+                            ):
                                 st.download_button(
                                     label="📥 Download as Word (.docx)",
                                     data=st.session_state.word_docx_bytes,
                                     file_name=st.session_state.word_filename,
                                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                     use_container_width=True,
-                                    type="primary"
+                                    type="primary",
                                 )
                             else:
                                 st.info("⏳ Preparing Word document...")
 
                         with col2:
                             # PDF download using browser print
-                            st.markdown("""
+                            st.markdown(
+                                """
                             <button class="btn-link" onclick="window.print()">📄 Download as PDF</button>
-                            """, unsafe_allow_html=True)
+                            """,
+                                unsafe_allow_html=True,
+                            )
 
                         st.divider()
 
                         # Display HTML in an expandable container
                         with st.expander("👁️ Preview Optimized Resume", expanded=True):
-                            st.components.v1.html(st.session_state.generated_resume_html, height=800, scrolling=True)
+                            st.components.v1.html(
+                                st.session_state.generated_resume_html, height=800, scrolling=True
+                            )
 
     # TAB 1: Job Matches
     with tab1:
@@ -1590,11 +1743,15 @@ def main():
         # Essential filters only - clean and simple
         col1, col2, col3 = st.columns(3)
         with col1:
-            min_similarity = st.slider("🎯 Min Match Score", 0.0, 1.0, 0.0, 0.05, help="Filter jobs by resume similarity")
+            min_similarity = st.slider(
+                "🎯 Min Match Score", 0.0, 1.0, 0.0, 0.05, help="Filter jobs by resume similarity"
+            )
         with col2:
             location_filter = st.text_input("📍 Location", placeholder="San Francisco, Remote...")
         with col3:
-            remote_filter = st.selectbox("🏠 Work Style", ["All", "Remote Only", "Hybrid", "On-site"], index=0)
+            remote_filter = st.selectbox(
+                "🏠 Work Style", ["All", "Remote Only", "Hybrid", "On-site"], index=0
+            )
 
         # Advanced filters collapsed by default
         with st.expander("⚙️ Advanced Filters"):
@@ -1602,7 +1759,9 @@ def main():
             with col1:
                 company_filter = st.text_input("Company", placeholder="Google, Apple...")
                 title_filter = st.text_input("Job Title", placeholder="Engineer, Manager...")
-                job_type_filter = st.selectbox("Job Type", ["All", "Full-time", "Part-time", "Contract", "Temporary"], index=0)
+                job_type_filter = st.selectbox(
+                    "Job Type", ["All", "Full-time", "Part-time", "Contract", "Temporary"], index=0
+                )
             with col2:
                 min_salary = st.number_input("Min Salary ($)", min_value=0, value=0, step=10000)
                 max_salary = st.number_input("Max Salary ($)", min_value=0, value=0, step=10000)
@@ -1645,7 +1804,9 @@ def main():
             with col1:
                 st.info(f"📊 Showing {len(jobs)} of {total_count} jobs matching your criteria")
             with col2:
-                view_mode = st.selectbox("View", ["🎴 Cards", "📊 Table"], label_visibility="collapsed")
+                view_mode = st.selectbox(
+                    "View", ["🎴 Cards", "📊 Table"], label_visibility="collapsed"
+                )
 
             st.divider()
 
@@ -1659,18 +1820,22 @@ def main():
                 # Table view (legacy)
                 df_data = []
                 for job in jobs:
-                    df_data.append({
-                        "Similarity": round(job.get("resume_similarity", 0), 3),
-                        "Title": job.get("title", ""),
-                        "Company": job.get("company", ""),
-                        "Location": f"{job.get('city', '')}, {job.get('state', '')}".strip(", "),
-                        "Type": job.get("job_type", ""),
-                        "Remote": job.get("job_is_remote", ""),
-                        "Salary Low": job.get("salary_low", ""),
-                        "Salary High": job.get("salary_high", ""),
-                        "Apply Link": job.get("job_apply_link", ""),
-                        "Date": job.get("date", "")
-                    })
+                    df_data.append(
+                        {
+                            "Similarity": round(job.get("resume_similarity", 0), 3),
+                            "Title": job.get("title", ""),
+                            "Company": job.get("company", ""),
+                            "Location": f"{job.get('city', '')}, {job.get('state', '')}".strip(
+                                ", "
+                            ),
+                            "Type": job.get("job_type", ""),
+                            "Remote": job.get("job_is_remote", ""),
+                            "Salary Low": job.get("salary_low", ""),
+                            "Salary High": job.get("salary_high", ""),
+                            "Apply Link": job.get("job_apply_link", ""),
+                            "Date": job.get("date", ""),
+                        }
+                    )
 
                 df = pd.DataFrame(df_data)
 
@@ -1680,22 +1845,29 @@ def main():
                     hide_index=True,
                     column_config={
                         "Apply Link": st.column_config.LinkColumn("Apply Link"),
-                        "Similarity": st.column_config.NumberColumn("Similarity", format="%.3f")
-                    }
+                        "Similarity": st.column_config.NumberColumn("Similarity", format="%.3f"),
+                    },
                 )
 
                 # Bulk actions (only in table view)
                 st.subheader("🔗 Bulk Actions")
                 col1, col2 = st.columns([1, 3])
                 with col1:
-                    num_links = st.number_input("Number of links to open", min_value=1, max_value=len(jobs), value=min(5, len(jobs)))
+                    num_links = st.number_input(
+                        "Number of links to open",
+                        min_value=1,
+                        max_value=len(jobs),
+                        value=min(5, len(jobs)),
+                    )
                 with col2:
                     if st.button(f"🔗 Open Top {num_links} Job Links"):
                         links_opened = 0
                         for i, job in enumerate(jobs[:num_links]):
                             link = job.get("job_apply_link")
                             if link and link.startswith("http"):
-                                st.markdown(f"[Open Job {i+1}: {job.get('title', 'Unknown')}]({link})")
+                                st.markdown(
+                                    f"[Open Job {i+1}: {job.get('title', 'Unknown')}]({link})"
+                                )
                                 links_opened += 1
                         st.success(f"Prepared {links_opened} job links for opening")
 
@@ -1719,7 +1891,9 @@ def main():
                     - We'll find matches and calculate similarity scores
                     """)
             else:
-                st.info(f"💡 {total_count} jobs in database, but none match your current filters. Try adjusting the filters above.")
+                st.info(
+                    f"💡 {total_count} jobs in database, but none match your current filters. Try adjusting the filters above."
+                )
 
     # TAB 2: Job Tracker (Kanban Board)
     with tab2:
@@ -1735,7 +1909,7 @@ def main():
             {"key": "hr_screen", "title": "📞 HR Screen"},
             {"key": "round_1", "title": "💼 1st Round"},
             {"key": "round_2", "title": "🎯 2nd Round"},
-            {"key": "rejected", "title": "❌ Rejected/Ghosted"}
+            {"key": "rejected", "title": "❌ Rejected/Ghosted"},
         ]
 
         # Create columns for Kanban board
@@ -1744,16 +1918,20 @@ def main():
         for idx, col_info in enumerate(columns):
             with cols[idx]:
                 jobs = tracked_data.get(col_info["key"], [])
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div class="lane-header lane-{col_info['key']}">
                     <h4>{col_info['title']}</h4>
                     <p>{len(jobs)} jobs</p>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
 
                 # Display jobs in this column
                 for job in jobs:
                     import html
+
                     job_title = html.escape(job.get("title", "Unknown"))
                     company = html.escape(job.get("company", "Unknown"))
                     similarity = job.get("resume_similarity", 0)
@@ -1765,53 +1943,70 @@ def main():
                         continue
 
                     # Job card HTML
-                    st.markdown(f"""
+                    st.markdown(
+                        f"""
                     <div class="lane-card">
                         <div class="title">{job_title}</div>
                         <div class="company">{company}</div>
                         <div class="match">Match: {int(similarity * 100)}%</div>
                     </div>
-                    """, unsafe_allow_html=True)
+                    """,
+                        unsafe_allow_html=True,
+                    )
 
                     # Status update buttons
                     # Show move buttons based on current column
                     if col_info["key"] == "apply":
-                        if st.button("→ HR Screen", key=f"move_{job_id}_hr", use_container_width=True):
+                        if st.button(
+                            "→ HR Screen", key=f"move_{job_id}_hr", use_container_width=True
+                        ):
                             if update_job_status(job_id, "hr_screen"):
                                 st.toast("✅ Moved to HR Screen!")
                                 st.rerun()
                     elif col_info["key"] == "hr_screen":
                         col_a, col_b = st.columns(2)
                         with col_a:
-                            if st.button("→ Round 1", key=f"move_{job_id}_r1", use_container_width=True):
+                            if st.button(
+                                "→ Round 1", key=f"move_{job_id}_r1", use_container_width=True
+                            ):
                                 if update_job_status(job_id, "round_1"):
                                     st.toast("✅ Moved to Round 1!")
                                     st.rerun()
                         with col_b:
-                            if st.button("❌ Reject", key=f"move_{job_id}_rej_hr", use_container_width=True):
+                            if st.button(
+                                "❌ Reject", key=f"move_{job_id}_rej_hr", use_container_width=True
+                            ):
                                 if update_job_status(job_id, "rejected"):
                                     st.toast("Moved to Rejected")
                                     st.rerun()
                     elif col_info["key"] == "round_1":
                         col_a, col_b = st.columns(2)
                         with col_a:
-                            if st.button("→ Round 2", key=f"move_{job_id}_r2", use_container_width=True):
+                            if st.button(
+                                "→ Round 2", key=f"move_{job_id}_r2", use_container_width=True
+                            ):
                                 if update_job_status(job_id, "round_2"):
                                     st.toast("✅ Moved to Round 2!")
                                     st.rerun()
                         with col_b:
-                            if st.button("❌ Reject", key=f"move_{job_id}_rej_r1", use_container_width=True):
+                            if st.button(
+                                "❌ Reject", key=f"move_{job_id}_rej_r1", use_container_width=True
+                            ):
                                 if update_job_status(job_id, "rejected"):
                                     st.toast("Moved to Rejected")
                                     st.rerun()
                     elif col_info["key"] == "round_2":
                         col_a, col_b = st.columns(2)
                         with col_a:
-                            if st.button("✅ Offer!", key=f"move_{job_id}_offer", use_container_width=True):
+                            if st.button(
+                                "✅ Offer!", key=f"move_{job_id}_offer", use_container_width=True
+                            ):
                                 st.balloons()
                                 st.toast("🎉 Congratulations!")
                         with col_b:
-                            if st.button("❌ Reject", key=f"move_{job_id}_rej_r2", use_container_width=True):
+                            if st.button(
+                                "❌ Reject", key=f"move_{job_id}_rej_r2", use_container_width=True
+                            ):
                                 if update_job_status(job_id, "rejected"):
                                     st.toast("Moved to Rejected")
                                     st.rerun()
@@ -1820,7 +2015,9 @@ def main():
 
         # Show empty state if no tracked jobs
         if all(len(tracked_data.get(col["key"], [])) == 0 for col in columns):
-            st.info("📌 No jobs in your tracker yet. Go to the 'Job Matches' tab and click 'Save' on any job to start tracking!")
+            st.info(
+                "📌 No jobs in your tracker yet. Go to the 'Job Matches' tab and click 'Save' on any job to start tracking!"
+            )
 
 
 if __name__ == "__main__":

@@ -8,13 +8,16 @@ Hunter backend. Every tool is a thin wrapper over one backend endpoint.
 from __future__ import annotations
 
 import argparse
-from urllib.parse import quote
+import os
+import secrets
 from typing import Any, Literal, Optional
+from urllib.parse import quote
 
-from mcp.server.transport_security import TransportSecuritySettings
-from mcp.server.fastmcp import FastMCP
-
+import uvicorn
 from jobhunter_mcp.client import JobHunterClient, JobHunterError, Settings
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import Response
 
 INSTRUCTIONS = """\
 GPT Job Hunter keeps a job database and scores each job against a resume (0 to 1).
@@ -55,11 +58,7 @@ TrackingStatus = Literal["apply", "hr_screen", "round_1", "round_2", "rejected"]
 
 
 def _summarize(job: dict[str, Any], include_description: bool) -> dict[str, Any]:
-    summary = {
-        key: job.get(key)
-        for key in JOB_SUMMARY_FIELDS
-        if job.get(key) not in (None, "")
-    }
+    summary = {key: job.get(key) for key in JOB_SUMMARY_FIELDS if job.get(key) not in (None, "")}
     if include_description and job.get("description"):
         summary["description"] = job["description"][:DESCRIPTION_CHARS]
     return summary
@@ -78,9 +77,7 @@ TRACKED_FIELDS = (
 def _summarize_tracked(job: dict[str, Any]) -> dict[str, Any]:
     summary = _summarize(job, False)
     summary.pop("id", None)  # tracked entries identify the posting by job_id
-    summary.update(
-        {key: job[key] for key in TRACKED_FIELDS if job.get(key) not in (None, "")}
-    )
+    summary.update({key: job[key] for key in TRACKED_FIELDS if job.get(key) not in (None, "")})
     return summary
 
 
@@ -105,9 +102,7 @@ LOOPBACK_ONLY = TransportSecuritySettings(
 )
 
 
-def build_server(
-    client: Optional[JobHunterClient] = None, **fastmcp_settings: Any
-) -> FastMCP:
+def build_server(client: Optional[JobHunterClient] = None, **fastmcp_settings: Any) -> FastMCP:
     """Create the server. Tests pass a client wired to a fake backend."""
     api = client or JobHunterClient(Settings.from_env())
     mcp = FastMCP("gpt-jobhunter", instructions=INSTRUCTIONS, **fastmcp_settings)
@@ -189,9 +184,7 @@ def build_server(
         return {
             "total_count": result.get("total_count"),
             "offset": result.get("offset"),
-            "jobs": [
-                _summarize(job, include_description) for job in result.get("jobs", [])
-            ],
+            "jobs": [_summarize(job, include_description) for job in result.get("jobs", [])],
         }
 
     @mcp.tool()
@@ -255,16 +248,12 @@ def build_server(
     @mcp.tool()
     def suggest_job_titles(resume_name: str) -> dict[str, Any]:
         """Ask OpenAI which job titles fit a resume, to feed search_jobs. Calls OpenAI (paid)."""
-        return api.request(
-            "POST", "/resumes/suggest-job-titles", json={"resume_name": resume_name}
-        )
+        return api.request("POST", "/resumes/suggest-job-titles", json={"resume_name": resume_name})
 
     @mcp.tool()
     def score_jobs(resume_name: str) -> dict[str, Any]:
         """Score every stored job against a resume, so list_jobs ranks by fit. Calls OpenAI (paid)."""
-        return api.request(
-            "POST", "/similarity/update", json={"resume_name": resume_name}
-        )
+        return api.request("POST", "/similarity/update", json={"resume_name": resume_name})
 
     @mcp.tool()
     def optimize_resume(
@@ -302,11 +291,7 @@ def build_server(
         """
         result = api.request("GET", "/jobs/tracked")
         return {
-            status: (
-                [_summarize_tracked(job) for job in jobs]
-                if isinstance(jobs, list)
-                else jobs
-            )
+            status: ([_summarize_tracked(job) for job in jobs] if isinstance(jobs, list) else jobs)
             for status, jobs in result.items()
         }
 
@@ -325,9 +310,7 @@ def build_server(
 
         Calls JSearch and OpenAI (paid) several times; it can take several minutes.
         """
-        return api.request(
-            "POST", "/onboarding/process", json={"resume_name": resume_name}
-        )
+        return api.request("POST", "/onboarding/process", json={"resume_name": resume_name})
 
     return mcp
 
@@ -340,20 +323,52 @@ def main(argv: Optional[list[str]] = None) -> None:
         default="stdio",
         help="stdio for a client that launches the server; streamable-http to serve on a port",
     )
-    parser.add_argument(
-        "--host", default="127.0.0.1", help="bind address for streamable-http"
-    )
-    parser.add_argument(
-        "--port", type=int, default=8765, help="port for streamable-http"
-    )
+    parser.add_argument("--host", default="127.0.0.1", help="bind address for streamable-http")
+    parser.add_argument("--port", type=int, default=8765, help="port for streamable-http")
     args = parser.parse_args(argv)
 
-    # Accept only loopback Host and Origin headers, even when bound to 0.0.0.0 in Docker,
-    # so a web page cannot reach the server through DNS rebinding.
-    server = build_server(
-        host=args.host, port=args.port, transport_security=LOOPBACK_ONLY
+    if args.transport == "stdio":
+        build_server().run(transport="stdio")
+        return
+    uvicorn.run(http_app(), host=args.host, port=args.port, access_log=False)
+
+
+def http_app():
+    """Authenticate before the SDK dispatches requests. Keep SDK host and origin checks."""
+
+    def entries(name):
+        return [v.strip() for v in os.getenv(name, "").split(",") if v.strip()]
+
+    hosts = entries("MCP_ALLOWED_HOSTS")
+    origins = entries("MCP_ALLOWED_ORIGINS")
+    token = os.getenv("MCP_AUTH_TOKEN", "").strip()
+    if (hosts or origins) and not token:
+        raise RuntimeError(
+            "Set MCP_AUTH_TOKEN before extending MCP_ALLOWED_HOSTS or MCP_ALLOWED_ORIGINS"
+        )
+    if any("*" in v for v in hosts + origins):
+        raise RuntimeError("Use explicit MCP hosts and origins")
+    security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[*LOOPBACK_ONLY.allowed_hosts, *hosts],
+        allowed_origins=[*LOOPBACK_ONLY.allowed_origins, *origins],
     )
-    server.run(transport=args.transport)
+    app = build_server(transport_security=security).streamable_http_app()
+    if not token:
+        return app
+    expected = b"Bearer " + token.encode()
+
+    async def authenticated(scope, receive, send):
+        if scope["type"] == "http":
+            headers = [v for k, v in scope["headers"] if k.lower() == b"authorization"]
+            if len(headers) != 1 or not secrets.compare_digest(headers[0], expected):
+                await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(
+                    scope, receive, send
+                )
+                return
+        await app(scope, receive, send)
+
+    return authenticated
 
 
 if __name__ == "__main__":

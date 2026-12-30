@@ -41,6 +41,9 @@ services:
       - JOBHUNTER_API_URL=http://gpt-jobhunter:8000
       - JOBHUNTER_USERNAME=${JOBHUNTER_USERNAME:-}
       - JOBHUNTER_PASSWORD=${JOBHUNTER_PASSWORD:-}
+      - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN:-}
+      - MCP_ALLOWED_HOSTS=${MCP_ALLOWED_HOSTS:-}
+      - MCP_ALLOWED_ORIGINS=${MCP_ALLOWED_ORIGINS:-}
     depends_on:
       gpt-jobhunter:
         condition: service_healthy

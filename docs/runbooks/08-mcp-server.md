@@ -73,7 +73,15 @@ codex mcp remove jobhunter
 | `list_jobs` ranks for a different resume | Scores are one per job, shared, and rewritten by `score_jobs` and `run_onboarding` | Run `score_jobs` for the resume you want, then list |
 | `add_resume` says the name already exists | The server never replaces a resume | Pick a new name, or edit the resume in the web UI |
 
-## Before exposing it beyond your own machine
 
-Do not. The MCP endpoint has no authentication of its own: anyone who can reach port 8765
-acts as the configured account. Compose binds it to `127.0.0.1` for that reason.
+## HTTP client authentication
+
+Keep Compose on loopback. A reverse proxy needs TLS, an exact MCP_ALLOWED_HOSTS
+entry (including port if sent), and MCP_ALLOWED_ORIGINS for permitted browser
+origins. Separate entries with commas. Preserve Host and Authorization. Set
+MCP_AUTH_TOKEN with a separate `openssl rand -hex 32` value and configure the
+client to send it as a Bearer token on every request. Missing or incorrect
+tokens return 401. Unexpected hosts return 421. Adding hosts or origins without
+a token prevents startup. A shared token grants access as the configured owner.
+Rotate by updating both client and service and restarting. Stdio is unchanged.
+Keep public ingress closed pending OAuth client registration decisions in #203.

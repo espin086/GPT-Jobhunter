@@ -2,7 +2,7 @@
 
 **Goal:** a `.env` file with the three secrets the app needs, and a safe way to replace
 any of them. Without the first two the app starts but finds no jobs and scores every one
-at zero. Without the third, anyone can forge a login. Time: about 10 minutes.
+at zero. Without the third, the backend refuses to start. Time: about 10 minutes.
 
 ## What goes in `.env`
 
@@ -10,7 +10,7 @@ at zero. Without the third, anyone can forge a login. Time: about 10 minutes.
 |---|---|---|
 | `RAPID_API_KEY` | Job search (JSearch) | `/jobs/search` answers 500, "RAPID_API_KEY is missing" |
 | `OPENAI_API_KEY` | Embeddings, job title suggestions, resume analysis and rewriting | Postings load without vectors, every score is 0.0, and the UI shows no error |
-| `JWT_SECRET_KEY` | Signing login tokens | The code signs with a default string that is in the source, so tokens can be forged |
+| `JWT_SECRET_KEY` | Signing login tokens | Startup fails for placeholders, missing keys or keys shorter than 32 characters |
 | `JWT_ALGORITHM` | Optional, default `HS256` | |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Optional, default `1440` (24 hours) | |
 | `BACKEND_URL` | Frontend only, default `http://localhost:8000` | |
@@ -90,9 +90,13 @@ removes the database unless you back it up first ([runbook 02](02-deploy-with-do
 | 429 from JSearch | Plan limit reached | [Runbook 04](04-job-search-and-rate-limits.md) |
 | Keys set in `.env` but the container does not see them | Container was started before the edit | Recreate it, [runbook 02](02-deploy-with-docker.md) |
 
-## What the logs contain
+## Hosted settings
 
-The backend log is sensitive. At INFO level it records the first and last characters of
-each login token, the decoded token payload, the first 10 characters of `JWT_SECRET_KEY`,
-masked API keys, and every password reset token in full. Treat a copy of the log like a
-copy of `.env`, and cut those lines out before pasting a log into an issue.
+Use a fresh JWT_SECRET_KEY from `openssl rand -hex 32`. Set ALLOW_REGISTRATION=false
+and supply JOBHUNTER_USERNAME and JOBHUNTER_PASSWORD on the first boot. Set
+CORS_ALLOWED_ORIGINS to comma-separated UI origins. It defaults to the local UI.
+Use a different random MCP_AUTH_TOKEN. Never publish port 8000.
+
+Treat old logs as credentials and rotate the signing key after upgrading. Local
+password reset tokens still appear in development logs. Closed registration also
+disables the request endpoint that generates those tokens.
