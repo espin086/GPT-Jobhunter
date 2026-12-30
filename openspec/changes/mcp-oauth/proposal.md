@@ -9,4 +9,10 @@ Hosted MCP users need to sign in without sharing one permanent token (#203).
 
 ## Impact
 
-Only the MCP package and documentation change. No public route or application login changes.
+The application change is confined to the MCP package. No public route or application login changes.
+
+## GitHub release
+
+The maintainer requested a GitHub release for this change. Publish v.0.7.0 after
+the main push adds its notes, the images publish and the four CI checks pass.
+Keep infrastructure dispatch separate.

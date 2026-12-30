@@ -46,9 +46,9 @@ that exists. Deleting, renaming and hiding stay in the web UI. Computed data is 
 scores (one per job, shared by every account). `optimize_resume` only returns its analysis. A test calls every tool
 and checks each request against the list.
 
-Over HTTP the server also accepts only `localhost`, `127.0.0.1` and `[::1]` in the `Host`
-and `Origin` headers, so a web page cannot reach it through DNS rebinding. Connect with one
-of those names; any other answers 421.
+By default HTTP clients must use `localhost`, `127.0.0.1` or `[::1]`. The server rejects
+unexpected hosts with 421 and unexpected origins with 403. For remote clients, see
+[HTTP client authentication](#http-client-authentication).
 
 `search_jobs` and `run_onboarding` can take several minutes. See
 [Codex](#codex) for the timeout setting they need there.
