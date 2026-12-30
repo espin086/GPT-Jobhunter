@@ -1,8 +1,8 @@
 # Runbook 04: job search and JSearch rate limits
 
 **Goal:** run a search that loads postings, know how much quota it spent, and recover when
-JSearch answers 429. Search is the only way postings enter the system, and it is the step
-that spends a metered, monthly allowance. Time: 1 to 5 minutes per search.
+JSearch answers 429. The web search spends a metered, monthly allowance. The optional
+[US feed preview](../../README.md#preview-us-postings-without-a-key) uses a separate source. Time: 1 to 5 minutes per search.
 Prerequisite: `RAPID_API_KEY` set ([runbook 03](03-api-keys-and-secrets.md)).
 
 ## What one search costs
