@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from jobhunter import jsearch
 from jobhunter.backend.auth_service import get_current_user, signing_key
 from jobhunter.backend.models import (
     ErrorResponse,
@@ -436,6 +437,16 @@ async def search_jobs(request: JobSearchRequest):
     try:
         total_jobs = job_search_service.search_jobs(request)
 
+        if jsearch.rate_limited.get():
+            return JobSearchResponse(
+                total_jobs_found=total_jobs,
+                success=total_jobs > 0,
+                rate_limited=True,
+                message=(
+                    f"JSearch rate limit reached. Jobs found so far: {total_jobs}. "
+                    "Try again later or check your RapidAPI plan for a higher quota."
+                ),
+            )
         return JobSearchResponse(
             total_jobs_found=total_jobs,
             message=f"Successfully found {total_jobs} jobs" if total_jobs > 0 else "No jobs found",

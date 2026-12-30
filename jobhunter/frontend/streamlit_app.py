@@ -1234,7 +1234,9 @@ def main():
                         result = search_jobs(st.session_state.job_suggestions, "us", "all", "")
                         if "error" not in result:
                             st.session_state.last_search_results = result
-                            if result.get("success"):
+                            if result.get("rate_limited"):
+                                st.warning(result["message"])
+                            elif result.get("success"):
                                 st.success(f"✅ Found {result.get('total_jobs_found', 0)} jobs!")
                             else:
                                 st.warning("⚠️ No jobs found. Try different titles or locations.")
@@ -1280,7 +1282,9 @@ def main():
 
                     if "error" not in result:
                         st.session_state.last_search_results = result
-                        if result.get("success"):
+                        if result.get("rate_limited"):
+                            st.warning(result["message"])
+                        elif result.get("success"):
                             st.success(f"✅ Found {result.get('total_jobs_found', 0)} jobs!")
                         else:
                             st.warning("⚠️ No jobs found. Try different titles or locations.")

@@ -3,14 +3,12 @@ import json
 import logging
 import os
 import pprint
-import time  # For implementing delays
-import random  # For jitter in retry timing
 from typing import Dict, List, Mapping, Optional
 
 import requests
 from dotenv import load_dotenv
 
-from jobhunter import config
+from jobhunter import config, jsearch
 
 # import config
 
@@ -38,16 +36,6 @@ JOB_SEARCH_URL = config.JOB_SEARCH_URL
 # === API Throttling Settings ===
 # Delay between API requests in seconds (adjust as needed)
 DEFAULT_REQUEST_DELAY = 1.0
-# Maximum number of retries for rate-limited requests
-MAX_RETRIES = 3
-# Initial backoff time in seconds (will increase exponentially with each retry)
-INITIAL_BACKOFF = 2.0
-# Maximum backoff time in seconds
-MAX_BACKOFF = 60.0
-# === End API Throttling Settings ===
-
-pp = pprint.PrettyPrinter(indent=4)
-logging.basicConfig(level=config.LOGGING_LEVEL)
 
 
 def search_jobs(
@@ -89,83 +77,46 @@ def search_jobs(
         "X-RapidAPI-Host": config.JOB_SEARCH_X_RAPIDAPI_HOST,
     }
 
-    # Implement retry logic with exponential backoff
-    retries = 0
-    backoff_time = INITIAL_BACKOFF
-    
-    # Apply initial delay before first request (throttling)
-    if delay > 0:
-        time.sleep(delay)
-    
-    while retries <= MAX_RETRIES:
-        try:
-            logging.info(f"Searching for '{search_term}' on page {page}...")
-            response = requests.get(url, headers=headers, params=querystring)
-            
-            # Handle rate limiting specifically (429 Too Many Requests)
-            if response.status_code == 429:
-                if retries == MAX_RETRIES:
-                    logging.error(f"Maximum retries reached for '{search_term}' on page {page}. Rate limit exceeded.")
-                    raise requests.exceptions.RequestException(f"429 Client Error: Too Many Requests for url: {response.url}")
-                
-                # Calculate backoff with jitter to avoid all clients hitting at once
-                jitter = random.uniform(0, 0.1 * backoff_time)
-                wait_time = min(backoff_time + jitter, MAX_BACKOFF)
-                
-                logging.warning(f"Rate limit hit. Retrying in {wait_time:.2f} seconds (retry {retries+1}/{MAX_RETRIES}).")
-                time.sleep(wait_time)
-                
-                # Increase backoff time exponentially
-                backoff_time *= 2
-                retries += 1
-                continue
-                
-            # For other errors, use regular error handling
-            response.raise_for_status()  # Raise an exception for other bad status codes (4xx or 5xx)
+    logging.info("Searching for '%s' on page %s...", search_term, page)
+    response = jsearch.request_page(
+        lambda: requests.get(url, headers=headers, params=querystring), delay
+    )
+    # Log the response details for debugging
+    logging.info(f"API Response Status: {response.status_code}")
+    logging.info(f"API Response Headers: {dict(response.headers)}")
 
-            # Log the response details for debugging
-            logging.info(f"API Response Status: {response.status_code}")
-            logging.info(f"API Response Headers: {dict(response.headers)}")
-            
-            try:
-                json_object = response.json()  # Use response.json() for better error handling
-                
-                # Log a portion of the raw response for debugging
-                logging.info(f"API Raw Response (first 500 chars): {response.text[:500]}...")
-                
-                # Log response structure
-                if isinstance(json_object, dict):
-                    logging.info(f"API Response Structure: {list(json_object.keys())}")
-                
-                json_response_data = json_object.get("data")
+    try:
+        json_object = response.json()  # Use response.json() for better error handling
 
-                # Log the raw response for debugging if no data found
-                if not json_response_data:
-                    logging.warning(f"No jobs found for search term: '{search_term}' on page {page}.")
-                    logging.info(f"Full API Response: {json_object}")
-                    # Raise an exception as requested
-                    raise ValueError(f"No jobs found for search term: '{search_term}' on page {page}")
+        # Log a portion of the raw response for debugging
+        logging.info(f"API Raw Response (first 500 chars): {response.text[:500]}...")
 
-                logging.info(f"Found {len(json_response_data)} jobs for '{search_term}' on page {page}.")
-                return json_response_data
-            
-            except json.JSONDecodeError as json_err:
-                logging.error(f"Failed to decode JSON response: {json_err}")
-                logging.error(f"Response text: {response.text}")
-                raise ValueError("Failed to parse API response.") from json_err
-            
-        except requests.exceptions.RequestException as req_err:
-            # Only retry on rate limit errors (handled above)
-            if "429" not in str(req_err):
-                logging.error(f"API Request failed: {req_err}")
-                raise  # Re-raise the original error for other request errors
-            
-        except ValueError as value_err:
-            logging.error(f"An unexpected value error occurred: {value_err}")
-            raise  # Re-raise
-    
-    # If we've exhausted retries (should be handled in the loop, but just in case)
-    raise requests.exceptions.RequestException(f"Maximum retries reached for '{search_term}' on page {page}")
+        # Log response structure
+        if isinstance(json_object, dict):
+            logging.info(f"API Response Structure: {list(json_object.keys())}")
+
+        json_response_data = json_object.get("data")
+
+        # Log the raw response for debugging if no data found
+        if not json_response_data:
+            logging.warning(
+                f"No jobs found for search term: '{search_term}' on page {page}."
+            )
+            logging.info(f"Full API Response: {json_object}")
+            # Raise an exception as requested
+            raise ValueError(
+                f"No jobs found for search term: '{search_term}' on page {page}"
+            )
+
+        logging.info(
+            f"Found {len(json_response_data)} jobs for '{search_term}' on page {page}."
+        )
+        return json_response_data
+
+    except json.JSONDecodeError as json_err:
+        logging.error(f"Failed to decode JSON response: {json_err}")
+        logging.error(f"Response text: {response.text}")
+        raise ValueError("Failed to parse API response.") from json_err
 
 
 def main(search_term, page=1, num_pages=config.PAGES, country="us", date_posted="all"):
