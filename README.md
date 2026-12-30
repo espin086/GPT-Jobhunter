@@ -71,6 +71,21 @@ make dev                 # backend on :8000, app on :8501
 
 Open http://localhost:8501, create an account and upload a resume. [QUICKSTART.md](QUICKSTART.md) walks each step with a check after it. `make dev` starts from an empty database on every run; to keep your account and jobs between restarts, see [runbook 01](docs/runbooks/01-local-development.md).
 
+### Preview US postings without a key
+
+From the repository after `poetry install`, try a title search in the free
+daily US feed from The [Jobs API](https://thejobsapi.com/).
+
+```bash
+poetry run python -m jobhunter.us_feed "engineer"
+```
+
+This prints up to ten employers, titles and original links. Only the title
+and limit go to the feed. Add `--save` to import the current matches into
+your configured SQLite database. The usual loader skips existing company
+and title pairs and may use OpenAI credits for embeddings if configured.
+The web search still uses JSearch.
+
 ### Use it from Claude or Codex (MCP)
 
 GPT Job Hunter ships an [MCP](https://modelcontextprotocol.io) server, so an AI agent can drive it: "find ML engineer jobs in Los Angeles, rank them against my resume and track the top three". Docker Compose runs the app and the server together, with your jobs, resumes and accounts on a volume that survives rebuilds:
