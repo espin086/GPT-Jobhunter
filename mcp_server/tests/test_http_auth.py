@@ -1,6 +1,7 @@
 import asyncio
 import secrets
 import time
+import traceback
 from contextlib import asynccontextmanager
 
 import httpx
@@ -271,3 +272,21 @@ def test_issuer_must_match_discovery_exactly(oauth, monkeypatch):
             assert result.status_code == 403
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("suffix", ["?", "#"])
+def test_empty_query_and_fragment_are_rejected(oauth, monkeypatch, suffix):
+    monkeypatch.setenv("MCP_OAUTH_RESOURCE_URL", URL + suffix)
+    with pytest.raises(RuntimeError, match="HTTPS"):
+        http_app()
+
+
+def test_invalid_endpoint_does_not_log_credentials(oauth, monkeypatch, capsys):
+    marker = secrets.token_hex(12)
+    monkeypatch.setenv(
+        "MCP_OAUTH_JWKS_URL", f"https://user:{marker}@issuer.example.org:invalid/keys"
+    )
+    with pytest.raises(RuntimeError, match="Invalid OAuth endpoint") as error:
+        http_app()
+    traceback.print_exception(error.value)
+    assert marker not in capsys.readouterr().err

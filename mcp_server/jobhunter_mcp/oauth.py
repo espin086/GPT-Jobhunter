@@ -16,8 +16,11 @@ FIELDS = ("ISSUER", "JWKS_URL", "RESOURCE_URL", "OWNER_SUB", "CLIENT_IDS", "SCOP
 
 
 def endpoint(value: str) -> AnyHttpUrl:
-    url = AnyHttpUrl(value)
-    if url.scheme != "https" or url.username or url.password or url.fragment or url.query:
+    try:
+        url = AnyHttpUrl(value)
+    except ValueError:
+        raise RuntimeError("Invalid OAuth endpoint URL") from None
+    if url.scheme != "https" or url.username or url.password or "#" in value or "?" in value:
         raise RuntimeError("OAuth requires HTTPS URLs without credentials, queries or fragments")
     return url
 
