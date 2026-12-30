@@ -2,7 +2,7 @@
 
 **Goal:** a `.env` file with the three secrets the app needs, and a safe way to replace
 any of them. Without the first two the app starts but finds no jobs and scores every one
-at zero. Without the third, anyone can forge a login. Time: about 10 minutes.
+at zero. Without the third, the backend refuses to start. Time: about 10 minutes.
 
 ## What goes in `.env`
 

@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Supervisor must not keep a broken deployment alive with a missing key.
+id=$(docker run -d "${1:?image}")
+trap 'docker rm -f "$id" >/dev/null' EXIT
+for attempt in {1..30}; do
+  if [[ $(docker inspect -f '{{.State.Status}}' "$id") == exited ]]; then break; fi
+  sleep 2
+done
+[[ $(docker inspect -f '{{.State.ExitCode}}' "$id") == 1 ]]
+docker logs "$id" 2>&1 | grep JWT_SECRET_KEY >/dev/null
+docker rm "$id" >/dev/null
+trap - EXIT
+
 export JWT_SECRET_KEY="$(openssl rand -hex 32)"
 export JOBHUNTER_PASSWORD="$(openssl rand -hex 24)"
 id=$(docker run -d --rm -e JWT_SECRET_KEY -e JOBHUNTER_PASSWORD \

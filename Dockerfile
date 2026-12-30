@@ -92,6 +92,8 @@ echo "Starting GPT Job Hunter with Backend and Frontend..."
 echo "Initializing database..."
 cd /app
 python -c "
+from jobhunter.backend.auth_service import signing_key
+signing_key()
 from jobhunter.backend.services import DatabaseService
 db_service = DatabaseService()
 db_service.initialize_database()
