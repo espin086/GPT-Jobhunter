@@ -266,6 +266,10 @@ who opt in must explicitly pass them to the MCP service.
 | MCP_OAUTH_CLIENT_IDS | desktop-client,editor-client |
 | MCP_OAUTH_SCOPE | jobs/use |
 
+Use the exact canonical issuer string from the provider. For an issuer without a
+path the SDK requires a trailing slash. If the provider omits it, this configuration
+is unsupported. Never change the issuer string to force a match.
+
 The issuer must issue RS256 access tokens with a signing key ID, `iss`, `exp`,
 `sub`, `client_id`, a space-separated `scope` and an `aud` containing the exact
 resource URL. Require `token_use=access` or, when that claim is absent, the

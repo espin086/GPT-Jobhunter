@@ -84,6 +84,8 @@ def oauth_settings(hosts: list[str], token: str) -> dict[str, Any]:
         if not value:
             raise RuntimeError(f"OAuth requires MCP_OAUTH_{name}")
     issuer = endpoint(settings["ISSUER"])
+    if str(issuer) != settings["ISSUER"]:
+        raise RuntimeError("MCP_OAUTH_ISSUER must exactly match the canonical SDK discovery URL")
     resource = endpoint(settings["RESOURCE_URL"])
     if resource.path != "/mcp" or urlsplit(str(resource)).netloc not in hosts:
         raise RuntimeError("MCP_OAUTH_RESOURCE_URL must use /mcp and a host in MCP_ALLOWED_HOSTS")

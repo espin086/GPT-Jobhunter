@@ -252,3 +252,22 @@ def test_rfc9068_and_host_checks(oauth):
             ).status_code == 403
 
     asyncio.run(exercise())
+
+
+def test_issuer_must_match_discovery_exactly(oauth, monkeypatch):
+    monkeypatch.setenv("MCP_OAUTH_ISSUER", "https://issuer.example.org")
+    with pytest.raises(RuntimeError, match="MCP_OAUTH_ISSUER"):
+        http_app()
+    monkeypatch.setenv("MCP_OAUTH_ISSUER", "https://issuer.example.org/")
+    app = http_app()
+
+    async def exercise():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
+            issuer = (await client.get(METADATA)).json()["authorization_servers"][0]
+            assert issuer == "https://issuer.example.org/"
+            result = await client.get(
+                URL, headers={"Authorization": "Bearer " + oauth(iss=issuer, scope="other")}
+            )
+            assert result.status_code == 403
+
+    asyncio.run(exercise())
