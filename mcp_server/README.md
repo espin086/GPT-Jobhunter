@@ -46,9 +46,9 @@ that exists. Deleting, renaming and hiding stay in the web UI. Computed data is 
 scores (one per job, shared by every account). `optimize_resume` only returns its analysis. A test calls every tool
 and checks each request against the list.
 
-Over HTTP the server also accepts only `localhost`, `127.0.0.1` and `[::1]` in the `Host`
-and `Origin` headers, so a web page cannot reach it through DNS rebinding. Connect with one
-of those names; any other answers 421.
+By default HTTP clients must use `localhost`, `127.0.0.1` or `[::1]`. The server rejects
+unexpected hosts with 421 and unexpected origins with 403. For remote clients, see
+[HTTP client authentication](#http-client-authentication).
 
 `search_jobs` and `run_onboarding` can take several minutes. See
 [Codex](#codex) for the timeout setting they need there.
@@ -232,12 +232,51 @@ the backend, not here.
 
 ## HTTP client authentication
 
-Keep Compose on loopback. A reverse proxy needs TLS, an exact MCP_ALLOWED_HOSTS
-entry (including port if sent), and MCP_ALLOWED_ORIGINS for permitted browser
-origins. Separate entries with commas. Preserve Host and Authorization. Set
-MCP_AUTH_TOKEN with a separate `openssl rand -hex 32` value and configure the
-client to send it as a Bearer token on every request. Missing or incorrect
-tokens return 401. Unexpected hosts return 421. Adding hosts or origins without
-a token prevents startup. A shared token grants access as the configured owner.
-Rotate by updating both client and service and restarting. Stdio is unchanged.
-Keep public ingress closed pending OAuth client registration decisions in #203.
+OAuth is optional. No cloud account or client registration is needed to use
+stdio or the default local Compose setup. The MCP server still uses its own
+Job Hunter credentials to call the backend. All authorized clients act as
+that same user.
+
+| Use case | Configuration |
+|---|---|
+| Local stdio | No HTTP settings. Only launch the process for trusted callers. |
+| Local HTTP | Keep the default loopback binding and leave authentication settings unset. |
+| Private client with a shared token | Set MCP_AUTH_TOKEN to a separate random value, for example from `openssl rand -hex 32`. Send it as a Bearer token on every request. |
+| Hosted sign-in | Unset MCP_AUTH_TOKEN and configure all six OAuth settings below. |
+
+Use TLS for remote access. Set `MCP_ALLOWED_HOSTS` to the exact host names
+(including nonstandard ports) and `MCP_ALLOWED_ORIGINS` to any permitted browser
+origins. Separate entries with commas. Extending either list requires authentication.
+Keep the listener behind a trusted proxy. Host checks alone cannot protect a public port.
+
+### Optional OAuth sign-in
+
+The operator supplies an external authorization server and registers each client
+with its exact redirect URI. Use authorization code with S256 PKCE. Configure
+the following environment variables on the MCP process only. Compose users
+who opt in must explicitly pass them to the MCP service.
+
+| Variable | Example |
+|---|---|
+| MCP_ALLOWED_HOSTS | tools.example.org |
+| MCP_OAUTH_RESOURCE_URL | https://tools.example.org/mcp |
+| MCP_OAUTH_ISSUER | https://identity.example.org/pool |
+| MCP_OAUTH_JWKS_URL | https://identity.example.org/pool/keys |
+| MCP_OAUTH_OWNER_SUB | the owner's stable subject identifier at that issuer |
+| MCP_OAUTH_CLIENT_IDS | desktop-client,editor-client |
+| MCP_OAUTH_SCOPE | jobs/use |
+
+Use the exact canonical issuer string from the provider. For an issuer without a
+path the SDK requires a trailing slash. If the provider omits it, this configuration
+is unsupported. Never change the issuer string to force a match.
+
+The issuer must issue RS256 access tokens with a signing key ID, `iss`, `exp`,
+`sub`, `client_id`, a space-separated `scope` and an `aud` containing the exact
+resource URL. Require `token_use=access` or, when that claim is absent, the
+RFC 9068 `at+jwt` token type. ID tokens and unbound tokens are refused.
+Request the same resource on refresh. The MCP server validates every request
+and never receives a provider client secret or refresh token.
+
+Clients discover the issuer through the challenge on `/mcp` and public metadata at
+`/.well-known/oauth-protected-resource/mcp`. See [runbook 08](../docs/runbooks/08-mcp-server.md)
+for proxy requirements and checks.

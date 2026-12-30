@@ -33,9 +33,9 @@ The MCP server SHALL send only requests on a fixed allowlist of backend routes a
 - **WHEN** each tool is called once against a fake backend
 - **THEN** every request it sent matches the allowlist
 
-### Requirement: HTTP only from loopback names
+### Requirement: Loopback names by default
 
-Over streamable HTTP the MCP server SHALL reject a request whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (any port), or whose `Origin` header is set to anything else, including when it listens on `0.0.0.0` in a container.
+Unless explicitly extended with authenticated host and origin allowlists, over streamable HTTP the MCP server SHALL reject a request whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (any port), or whose `Origin` header is set to anything else, including when it listens on `0.0.0.0` in a container.
 
 #### Scenario: Foreign host
 

@@ -106,3 +106,77 @@ jobs:
         run: |
           gh workflow run jobhunter-release.yml --repo "$TARGET" --ref main \
             -f app_digest="$APP" -f mcp_digest="$MCP"
+
+  release-check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'espin086/GPT-Jobhunter'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Check release intent and tests on this exact commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag=v.0.7.0
+          changes=$(gh api --method GET "$repo/compare/$BEFORE...$GITHUB_SHA")
+          if ! jq -e --arg path "releases/$tag.md" 'any(.files[]; .filename == $path and .status == "added")' <<<"$changes" >/dev/null; then
+            echo "No new release notes for $tag."
+            exit 0
+          fi
+          for attempt in {1..40}; do
+            runs=$(gh api --method GET "$repo/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA")
+            if jq -e '
+              [.workflow_runs[] | select(.conclusion == "success") | .path] as $passed |
+              ([".github/workflows/python_application.yml", ".github/workflows/mcp-server.yml",
+                ".github/workflows/repo-hygiene.yml", ".github/workflows/secret-scan.yml"] - $passed) == []
+            ' <<<"$runs" >/dev/null; then
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Waiting for main checks ($attempt/40)"
+            sleep 15
+          done
+          echo "::error::Required main checks did not all succeed"
+          exit 1
+
+  release:
+    needs: [publish, release-check]
+    if: needs.release-check.outputs.tag == 'v.0.7.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: github-release-v.0.7.0
+    steps:
+      - name: Publish release for the tested main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-check.outputs.tag }}
+          APP: ${{ needs.publish.outputs.app }}
+          MCP: ${{ needs.publish.outputs.mcp }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          refs=$(gh api --method GET "$repo/git/matching-refs/tags/$TAG")
+          existing=$(jq -r --arg ref "refs/tags/$TAG" '.[] | select(.ref == $ref) | .object.sha' <<<"$refs")
+          if [[ -n "$existing" && "$existing" != "$GITHUB_SHA" ]]; then
+            echo "::error::Release tag already points elsewhere"
+            exit 1
+          fi
+          if [[ -n "$existing" ]] && gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; then
+            echo "Release already exists"
+            exit 0
+          fi
+          gh api --method GET -H 'Accept: application/vnd.github.raw+json' "$repo/contents/releases/$TAG.md?ref=$GITHUB_SHA" > notes.md
+          test -s notes.md
+          printf '\n## Verified container images\n\n- ghcr.io/espin086/gpt-jobhunter@%s\n- ghcr.io/espin086/gpt-jobhunter-mcp@%s\n' "$APP" "$MCP" >> notes.md
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Job Hunter $TAG — MCP tools and optional OAuth" --notes-file notes.md

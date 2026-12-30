@@ -1,0 +1,4 @@
+- [x] Validate owner, client, scope, resource, expiry, issuer and signature.
+- [x] Exercise discovery, tool listing and failures offline with the SDK.
+- [x] Document deployment boundaries and local defaults.
+- [x] Test v.0.7.0 release eligibility, failed checks, reruns and conflicting tags offline.

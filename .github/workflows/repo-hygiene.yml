@@ -22,6 +22,8 @@ jobs:
           python-version: "3.12"
       - name: check tracked files
         run: python scripts/check_repo_hygiene.py
+      - name: Test the release gate without publishing
+        run: bash scripts/test-github-release.sh
       - name: test the check
         run: |
           pip install pytest

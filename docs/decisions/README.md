@@ -23,6 +23,7 @@ accepted record except to mark it superseded.
 | [0007](0007-jsearch-search-v2-and-a-database-volume.md) | JSearch `/search-v2`, and a Docker volume for the database | 2026-12-10 | accepted; supersedes the endpoint in 0004 |
 | [0008](0008-mcp-server-as-a-separate-http-client.md) | An MCP server that calls the REST API from its own package and container | 2026-12-10 | accepted |
 | [0009](0009-mcp-http-authentication.md) | Authenticate MCP HTTP clients (#203) | 2026-12-30 | proposed |
+| [0010](0010-optional-mcp-oauth.md) | Optional OAuth for hosted MCP (#203) | 2026-12-30 | proposed |
 
 Diagrams: [../architecture/c4.md](../architecture/c4.md).
 

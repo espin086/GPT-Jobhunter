@@ -76,12 +76,31 @@ codex mcp remove jobhunter
 
 ## HTTP client authentication
 
-Keep Compose on loopback. A reverse proxy needs TLS, an exact MCP_ALLOWED_HOSTS
-entry (including port if sent), and MCP_ALLOWED_ORIGINS for permitted browser
-origins. Separate entries with commas. Preserve Host and Authorization. Set
-MCP_AUTH_TOKEN with a separate `openssl rand -hex 32` value and configure the
-client to send it as a Bearer token on every request. Missing or incorrect
-tokens return 401. Unexpected hosts return 421. Adding hosts or origins without
-a token prevents startup. A shared token grants access as the configured owner.
-Rotate by updating both client and service and restarting. Stdio is unchanged.
-Keep public ingress closed pending OAuth client registration decisions in #203.
+Local use needs no changes. For a private shared token, set MCP_AUTH_TOKEN
+on the service and send it as a bearer credential. Rotate both ends together.
+For hosted OAuth, follow the [settings and token contract](../../mcp_server/README.md#optional-oauth-sign-in).
+The operator maintains the identity provider, owner, client registrations and DNS.
+
+1. Register each client separately with exact callbacks and S256 PKCE. Disable
+   public signup for a single-owner deployment. Confirm the issuer can bind
+   initial and refreshed access tokens to the HTTPS MCP URL.
+2. Configure the MCP process, remove the shared token, then restart. Keep
+   direct access to both service ports closed. Forward the resource metadata
+   path and /mcp through HTTPS. Preserve Host, Authorization, Origin and
+   MCP session headers. Allow streaming and disable caching of MCP requests.
+3. From staging, request /mcp without credentials. Expect 401 with a
+   WWW-Authenticate resource_metadata link. Fetch that link without a token
+   and verify the resource, issuer and scope. Never print bearer credentials.
+4. Connect each registered client, sign in as the owner, list tools and call
+   get_stats. Refresh and repeat. Verify that another account, an ID token
+   and a token for another audience fail. Keep ingress closed until these pass.
+
+| Symptom | Check |
+|---|---|
+| Startup refused | Supply every OAuth setting and remove MCP_AUTH_TOKEN, or remove every OAuth setting for local use. |
+| 401 | Verify issuer, keys, expiration, resource audience, owner and client ID. Check resource binding again after refresh. |
+| 403 | Check scope and the browser origin allowlist. |
+| 421 | Preserve Host and compare it with MCP_ALLOWED_HOSTS. |
+
+To roll back, close ingress first. Restore the previous private settings,
+restart the service and verify the private client can connect.
